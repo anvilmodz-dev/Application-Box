@@ -1,6 +1,6 @@
 # ApkBox — The All-in-One Android Reverse Engineering & APK Modding Suite
 
-**Application Box · v6.0 ("apkbox") · crafted by Inks**
+**Application Box · Beta ("apkbox")**
 
 > One toolbox for Android APK decompiling, modding, smali injection, ADB device control, security scanning, Frida instrumentation, media downloads, and penetration-testing utilities — wrapped in a polished, dark, searchable desktop UI.
 
@@ -31,6 +31,14 @@ All modules live behind one access code, one unified console, and one searchable
 
 ---
 
+## A Personal Tool
+
+ApkBox started as a **personal tool** — built for my own Android research and modding workflow, by me (Inks). I'm publishing it because **someone out there might need exactly this**, and if it saves you a fraction of the time it took me to assemble, it's worth sharing.
+
+Be aware that some parts may still be **faulty or rough around the edges** — this is v1.0 of a tool that grew organically from a personal project, and not everything has been battle-tested on every device or APK. I'll keep updating and fixing things **as much as possible** as I learn about issues. If something misbehaves, hit the Discord and tell me — that's the fastest way to get it patched.
+
+---
+
 ## Features
 
 ### APK Toolchain
@@ -58,7 +66,6 @@ All modules live behind one access code, one unified console, and one searchable
 | **ADB Explorer** | Remote file browsing, transfer, and shell access on connected devices |
 | **Batch APK Installer** | Install many APKs to devices in one pass |
 | **Frida Toolkit** | Step-by-step Frida server & gadget walkthrough, PID scanning, script runner |
-| **AVD Integrity Auto-Bypass** | Handle emulator/virtual-device integrity checks during testing |
 
 ### Downloads & Media
 | Feature | Description |
@@ -198,4 +205,4 @@ No warranty, express or implied — run at your own risk.
 
 ---
 
-<p align="center">ApkBox v6.0 · AnvilHelios · <a href="https://discord.gg/azHyaRSXX3">discord.gg/azHyaRSXX3</a> · access code <code>654321</code></p>
+<p align="center">ApkBox v1.0 · AnvilHelios · <a href="https://discord.gg/azHyaRSXX3">discord.gg/azHyaRSXX3</a> · access code <code>654321</code></p>
