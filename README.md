@@ -11,6 +11,22 @@ Made by **inksthedev** for the community, built to be improved by the community.
 
 [Discord: https://discord.gg/azHyaRSXX3](https://discord.gg/azHyaRSXX3)
 
+**Auth access code:** `654321`
+
+## A Personal Tool
+
+ApkBox started as a personal tool — built for my own Android research and
+modding workflow, by me (Inks). I'm publishing it because someone out there
+might need exactly this, and if it saves you a fraction of the time it took me
+to assemble, it's worth sharing.
+
+Be aware that some parts may still be faulty or rough around the edges — this
+is v1.0 of a tool that grew organically from a personal project, and not
+everything has been battle-tested on every device or APK. I'll keep updating
+and fixing things as much as possible as I learn about issues. If something
+misbehaves, hit the Discord and tell me — that's the fastest way to get it
+patched.
+
 ## Highlights
 
 - **APK Tool / APK Decompiler** - decompile, edit and rebuild APKs (apktool, zipalign, apksigner).
