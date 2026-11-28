@@ -1,0 +1,196 @@
+<component name="ArtifactManager">
+  <artifact type="jar" name="AnvilHelios:jar">
+    <output-path>$PROJECT_DIR$/out/artifacts/AnvilHelios_jar</output-path>
+    <root id="archive" name="AnvilHelios.jar">
+      <element id="directory" name="META-INF">
+        <element id="file-copy" path="$PROJECT_DIR$/build/resources/main/META-INF/MANIFEST.MF" />
+      </element>
+      <element id="module-output" name="AnvilHelios.main" />
+      <element id="extracted-dir" path="$USER_HOME$/.gradle/caches/modules-2/files-2.1/org.jetbrains.kotlin/kotlin-stdlib-jdk8/2.2.0/ed572b04cd66acce7837ad753e4fe64d9c536025/kotlin-stdlib-jdk8-2.2.0.jar" path-in-jar="/" />
+      <element id="library" level="project" name="Gradle: org.junit.jupiter:junit-jupiter-api:5.10.0" />
+      <element id="extracted-dir" path="$USER_HOME$/.gradle/caches/modules-2/files-2.1/net.java.dev.jna/jna-platform/5.6.0/d18424ffb8bbfd036d71bcaab9b546858f2ef986/jna-platform-5.6.0.jar" path-in-jar="/" />
+      <element id="extracted-dir" path="$USER_HOME$/.gradle/caches/modules-2/files-2.1/com.google.guava/listenablefuture/9999.0-empty-to-avoid-conflict-with-guava/b421526c5f297295adef1c886e5246c39d4ac629/listenablefuture-9999.0-empty-to-avoid-conflict-with-guava.jar" path-in-jar="/" />
+      <element id="extracted-dir" path="$USER_HOME$/.gradle/caches/modules-2/files-2.1/com.google.guava/guava/33.4.0-jre/3fcc0a259f724c7de54a6a55ea7e26d3d5c0cac/guava-33.4.0-jre.jar" path-in-jar="/" />
+      <element id="extracted-dir" path="$USER_HOME$/.gradle/caches/modules-2/files-2.1/com.android.tools.ddms/ddmlib/31.13.1/772f1af975b6cbb75b0e69727e1c2d3d58f89f3f/ddmlib-31.13.1.jar" path-in-jar="/" />
+      <element id="extracted-dir" path="$USER_HOME$/.gradle/caches/modules-2/files-2.1/org.jetbrains/annotations/23.0.0/8cc20c07506ec18e0834947b84a864bfc094484e/annotations-23.0.0.jar" path-in-jar="/" />
+      <element id="extracted-dir" path="$USER_HOME$/.gradle/caches/modules-2/files-2.1/com.google.errorprone/error_prone_annotations/2.41.0/4381275efdef6ddfae38f002c31e84cd001c97f0/error_prone_annotations-2.41.0.jar" path-in-jar="/" />
+      <element id="extracted-dir" path="$USER_HOME$/.gradle/caches/modules-2/files-2.1/com.squareup.okio/okio-jvm/3.16.4/ceb794cf0bbf8d0d20f49aa91ce20db7fd77675d/okio-jvm-3.16.4.jar" path-in-jar="/" />
+      <element id="library" level="project" name="Gradle: org.junit.jupiter:junit-jupiter:5.10.0" />
+      <element id="library" level="project" name="Gradle: org.opentest4j:opentest4j:1.3.0" />
+      <element id="extracted-dir" path="$USER_HOME$/.gradle/caches/modules-2/files-2.1/org.jetbrains.kotlin/kotlin-stdlib-jdk7/2.2.0/bfd42edfc4f88de5a02131108ab800fb32d53d03/kotlin-stdlib-jdk7-2.2.0.jar" path-in-jar="/" />
+      <element id="library" level="project" name="Gradle: org.junit.platform:junit-platform-engine:1.10.0" />
+      <element id="extracted-dir" path="$USER_HOME$/.gradle/caches/modules-2/files-2.1/com.google.protobuf/protobuf-java/3.25.5/5ae5c9ec39930ae9b5a61b32b93288818ec05ec1/protobuf-java-3.25.5.jar" path-in-jar="/" />
+      <element id="extracted-dir" path="$USER_HOME$/.gradle/caches/modules-2/files-2.1/com.android.tools/annotations/31.13.1/a9a04a78f42fdb0276a0fc7fd538890f856a9753/annotations-31.13.1.jar" path-in-jar="/" />
+      <element id="extracted-dir" path="$USER_HOME$/.gradle/caches/modules-2/files-2.1/com.android.tools/common/31.13.1/f3820127fd5671633558e4abdabe234d9d37ab0e/common-31.13.1.jar" path-in-jar="/" />
+      <element id="extracted-dir" path="$USER_HOME$/.gradle/caches/modules-2/files-2.1/net.dongliu/apk-parser/2.6.10/df1aebc24067155190a9b7084ae461e6c62ad9a9/apk-parser-2.6.10.jar" path-in-jar="/" />
+      <element id="extracted-dir" path="$USER_HOME$/.gradle/caches/modules-2/files-2.1/com.squareup.okhttp3/okhttp-jvm/5.3.2/f31e8de27feebe1e56d6c9d354a0986b65be0e1d/okhttp-jvm-5.3.2.jar" path-in-jar="/" />
+      <element id="library" level="project" name="Gradle: org.junit.jupiter:junit-jupiter-engine:5.10.0" />
+      <element id="extracted-dir" path="$USER_HOME$/.gradle/caches/modules-2/files-2.1/com.google.googlejavaformat/google-java-format/1.32.0/1d08dc5a07f9fb4305938750999c58f5bea0b5f2/google-java-format-1.32.0.jar" path-in-jar="/" />
+      <element id="library" level="project" name="Gradle: org.junit.platform:junit-platform-commons:1.10.0" />
+      <element id="extracted-dir" path="$USER_HOME$/.gradle/caches/modules-2/files-2.1/net.sf.kxml/kxml2/2.3.0/ccbc77a5fd907ef863c29f3596c6f54ffa4e9442/kxml2-2.3.0.jar" path-in-jar="/" />
+      <element id="extracted-dir" path="$USER_HOME$/.gradle/caches/modules-2/files-2.1/com.google.j2objc/j2objc-annotations/3.0.0/7399e65dd7e9ff3404f4535b2f017093bdb134c7/j2objc-annotations-3.0.0.jar" path-in-jar="/" />
+      <element id="extracted-dir" path="$USER_HOME$/.gradle/caches/modules-2/files-2.1/com.google.code.gson/gson/2.13.2/48b8230771e573b54ce6e867a9001e75977fe78e/gson-2.13.2.jar" path-in-jar="/" />
+      <element id="extracted-dir" path="$USER_HOME$/.gradle/caches/modules-2/files-2.1/org.jetbrains.kotlin/kotlin-stdlib/2.2.21/fa374a986e128314c3db00a20aae55f72a258511/kotlin-stdlib-2.2.21.jar" path-in-jar="/" />
+      <element id="extracted-dir" path="$USER_HOME$/.gradle/caches/modules-2/files-2.1/com.google.guava/failureaccess/1.0.2/c4a06a64e650562f30b7bf9aaec1bfed43aca12b/failureaccess-1.0.2.jar" path-in-jar="/" />
+      <element id="extracted-dir" path="$USER_HOME$/.gradle/caches/modules-2/files-2.1/net.lingala.zip4j/zip4j/2.11.5/4214e396e3891cb19eded3ce5e584cba9032fdc3/zip4j-2.11.5.jar" path-in-jar="/" />
+      <element id="extracted-dir" path="$USER_HOME$/.gradle/caches/modules-2/files-2.1/javazoom/jlayer/1.0.1/2bfef7a5a4c9af2184ff74b460b6d7d24349b98a/jlayer-1.0.1.jar" path-in-jar="/" />
+      <element id="extracted-dir" path="$USER_HOME$/.gradle/caches/modules-2/files-2.1/com.formdev/flatlaf/3.5.4/cd61f9fc2550473fdacebc205a68e24a065f6fdf/flatlaf-3.5.4.jar" path-in-jar="/" />
+      <element id="extracted-dir" path="$USER_HOME$/.gradle/caches/modules-2/files-2.1/org.json/json/20250517/d67181bbd819ccceb929b580a4e2fcb0c8b17cd8/json-20250517.jar" path-in-jar="/" />
+      <element id="extracted-dir" path="$USER_HOME$/.gradle/caches/modules-2/files-2.1/net.java.dev.jna/jna/5.6.0/330f2244e9030119ab3030fc3fededc86713d9cc/jna-5.6.0.jar" path-in-jar="/" />
+      <element id="library" level="project" name="Gradle: org.junit.jupiter:junit-jupiter-params:5.10.0" />
+      <element id="extracted-dir" path="$USER_HOME$/.gradle/caches/modules-2/files-2.1/com.fasterxml.jackson.core/jackson-core/2.20.1/5734323adfece72111769b0ae38a6cf803e3d178/jackson-core-2.20.1.jar" path-in-jar="/" />
+      <element id="extracted-dir" path="$USER_HOME$/.gradle/caches/modules-2/files-2.1/com.google.code.findbugs/jsr305/3.0.2/25ea2e8b0c338a877313bd4672d3fe056ea78f0d/jsr305-3.0.2.jar" path-in-jar="/" />
+      <element id="library" level="project" name="Gradle: com.android.tools.ddms:ddmlib:31.13.1" />
+      <element id="library" level="project" name="Gradle: com.android.tools:annotations:31.13.1" />
+      <element id="library" level="project" name="Gradle: com.android.tools:common:31.13.1" />
+      <element id="library" level="project" name="Gradle: com.formdev:flatlaf:3.5.4" />
+      <element id="library" level="project" name="Gradle: com.google.code.findbugs:jsr305:3.0.2" />
+      <element id="library" level="project" name="Gradle: com.google.code.gson:gson:2.13.2" />
+      <element id="library" level="project" name="Gradle: com.google.errorprone:error_prone_annotations:2.41.0" />
+      <element id="library" level="project" name="Gradle: com.google.googlejavaformat:google-java-format:1.32.0" />
+      <element id="library" level="project" name="Gradle: com.google.guava:failureaccess:1.0.2" />
+      <element id="library" level="project" name="Gradle: com.google.guava:listenablefuture:9999.0-empty-to-avoid-conflict-with-guava" />
+      <element id="library" level="project" name="Gradle: com.google.j2objc:j2objc-annotations:3.0.0" />
+      <element id="library" level="project" name="Gradle: com.google.protobuf:protobuf-java:3.25.5" />
+      <element id="library" level="project" name="Gradle: com.squareup.okhttp3:okhttp-jvm:5.3.2" />
+      <element id="library" level="project" name="Gradle: com.squareup.okio:okio-jvm:3.16.4" />
+      <element id="library" level="project" name="Gradle: javazoom:jlayer:1.0.1" />
+      <element id="library" level="project" name="Gradle: net.dongliu:apk-parser:2.6.10" />
+      <element id="library" level="project" name="Gradle: net.java.dev.jna:jna-platform:5.6.0" />
+      <element id="library" level="project" name="Gradle: net.java.dev.jna:jna:5.6.0" />
+      <element id="library" level="project" name="Gradle: net.lingala.zip4j:zip4j:2.11.5" />
+      <element id="library" level="project" name="Gradle: net.sf.kxml:kxml2:2.3.0" />
+      <element id="library" level="project" name="Gradle: org.jetbrains.kotlin:kotlin-stdlib-jdk7:2.2.0" />
+      <element id="library" level="project" name="Gradle: org.jetbrains.kotlin:kotlin-stdlib-jdk8:2.2.0" />
+      <element id="library" level="project" name="Gradle: org.jetbrains.kotlin:kotlin-stdlib:2.2.21" />
+      <element id="library" level="project" name="Gradle: org.jetbrains:annotations:23.0.0" />
+      <element id="library" level="project" name="Gradle: org.json:json:20250517" />
+      <element id="dir-copy" path="$PROJECT_DIR$/src/main/resources" />
+      <element id="library" level="project" name="Gradle: org.jogamp.gluegen:gluegen-rt-main:2.3.2" />
+      <element id="library" level="project" name="Gradle: org.jogamp.gluegen:gluegen-rt:2.3.2" />
+      <element id="library" level="project" name="Gradle: org.jogamp.gluegen:gluegen-rt:natives-android-armv6:2.3.2" />
+      <element id="library" level="project" name="Gradle: org.jogamp.gluegen:gluegen-rt:natives-linux-amd64:2.3.2" />
+      <element id="library" level="project" name="Gradle: org.jogamp.gluegen:gluegen-rt:natives-linux-i586:2.3.2" />
+      <element id="library" level="project" name="Gradle: org.jogamp.gluegen:gluegen-rt:natives-linux-armv6:2.3.2" />
+      <element id="library" level="project" name="Gradle: org.jogamp.jogl:jogl-all:natives-android-aarch64:2.3.2" />
+      <element id="library" level="project" name="Gradle: org.jogamp.jogl:jogl-all:natives-macosx-universal:2.3.2" />
+      <element id="library" level="project" name="Gradle: org.jogamp.jogl:jogl-all:natives-linux-i586:2.3.2" />
+      <element id="library" level="project" name="Gradle: org.jogamp.jogl:newt:natives-windows-i586:2.3.2" />
+      <element id="library" level="project" name="Gradle: org.jogamp.jogl:newt:natives-windows-amd64:2.3.2" />
+      <element id="library" level="project" name="Gradle: org.jogamp.jogl:newt:natives-solaris-i586:2.3.2" />
+      <element id="library" level="project" name="Gradle: org.jogamp.jogl:newt:natives-solaris-amd64:2.3.2" />
+      <element id="library" level="project" name="Gradle: org.processing:core:3.3.7" />
+      <element id="library" level="project" name="Gradle: org.jogamp.jogl:newt:ogl:2.3.2" />
+      <element id="library" level="project" name="Gradle: org.jogamp.jogl:newt:natives-macosx-universal:2.3.2" />
+      <element id="library" level="project" name="Gradle: org.jogamp.jogl:newt:natives-linux-armv6hf:2.3.2" />
+      <element id="library" level="project" name="Gradle: org.jogamp.jogl:newt:natives-linux-i586:2.3.2" />
+      <element id="library" level="project" name="Gradle: org.jogamp.jogl:newt:natives-linux-armv6:2.3.2" />
+      <element id="library" level="project" name="Gradle: org.jogamp.jogl:newt:natives-android-armv6:2.3.2" />
+      <element id="library" level="project" name="Gradle: org.jogamp.jogl:newt:natives-linux-amd64:2.3.2" />
+      <element id="library" level="project" name="Gradle: org.jogamp.jogl:newt:natives-android-aarch64:2.3.2" />
+      <element id="library" level="project" name="Gradle: org.jogamp.jogl:newt:2.3.2" />
+      <element id="library" level="project" name="Gradle: org.jogamp.jogl:newt:driver-bcm-old:2.3.2" />
+      <element id="library" level="project" name="Gradle: org.jogamp.jogl:newt-main:2.3.2" />
+      <element id="library" level="project" name="Gradle: org.jogamp.jogl:nativewindow:os-x11:2.3.2" />
+      <element id="library" level="project" name="Gradle: org.jogamp.jogl:nativewindow:os-win:2.3.2" />
+      <element id="library" level="project" name="Gradle: org.jogamp.jogl:nativewindow:os-osx:2.3.2" />
+      <element id="library" level="project" name="Gradle: org.jogamp.gluegen:gluegen-rt:natives-solaris-i586:2.3.2" />
+      <element id="library" level="project" name="Gradle: org.jogamp.jogl:jogl-all:natives-linux-armv6hf:2.3.2" />
+      <element id="library" level="project" name="Gradle: org.jogamp.jogl:nativewindow:natives-android-aarch64:2.3.2" />
+      <element id="library" level="project" name="Gradle: org.jogamp.jogl:nativewindow:natives-android-armv6:2.3.2" />
+      <element id="library" level="project" name="Gradle: org.jogamp.jogl:nativewindow:natives-linux-amd64:2.3.2" />
+      <element id="library" level="project" name="Gradle: org.jogamp.gluegen:gluegen-rt:natives-linux-armv6hf:2.3.2" />
+      <element id="library" level="project" name="Gradle: org.jogamp.gluegen:gluegen-rt:natives-solaris-amd64:2.3.2" />
+      <element id="library" level="project" name="Gradle: org.jogamp.gluegen:gluegen-rt:natives-android-aarch64:2.3.2" />
+      <element id="library" level="project" name="Gradle: org.jogamp.gluegen:gluegen-rt:natives-windows-amd64:2.3.2" />
+      <element id="library" level="project" name="Gradle: org.jogamp.gluegen:gluegen-rt:natives-macosx-universal:2.3.2" />
+      <element id="library" level="project" name="Gradle: org.jogamp.jogl:jogl-all:2.3.2" />
+      <element id="library" level="project" name="Gradle: org.jogamp.jogl:jogl-all-main:2.3.2" />
+      <element id="library" level="project" name="Gradle: org.jogamp.gluegen:gluegen-rt:natives-windows-i586:2.3.2" />
+      <element id="library" level="project" name="Gradle: org.jogamp.jogl:jogl-all:natives-windows-i586:2.3.2" />
+      <element id="library" level="project" name="Gradle: org.jogamp.jogl:jogl-all:natives-linux-armv6:2.3.2" />
+      <element id="library" level="project" name="Gradle: org.jogamp.jogl:jogl:2.3.2" />
+      <element id="library" level="project" name="Gradle: org.jogamp.jogl:jogl-all:natives-solaris-amd64:2.3.2" />
+      <element id="library" level="project" name="Gradle: org.jogamp.jogl:nativewindow:natives-linux-i586:2.3.2" />
+      <element id="library" level="project" name="Gradle: org.jogamp.jogl:nativewindow:natives-windows-amd64:2.3.2" />
+      <element id="library" level="project" name="Gradle: org.jogamp.jogl:newt:driver-intelgdl:2.3.2" />
+      <element id="library" level="project" name="Gradle: org.jogamp.jogl:nativewindow:natives-linux-armv6hf:2.3.2" />
+      <element id="library" level="project" name="Gradle: org.jogamp.jogl:nativewindow:natives-windows-i586:2.3.2" />
+      <element id="library" level="project" name="Gradle: org.jogamp.jogl:nativewindow:2.3.2" />
+      <element id="library" level="project" name="Gradle: org.jogamp.jogl:newt:driver-bcm-vc:2.3.2" />
+      <element id="library" level="project" name="Gradle: org.jogamp.jogl:nativewindow-main:2.3.2" />
+      <element id="library" level="project" name="Gradle: org.jogamp.jogl:nativewindow:natives-solaris-i586:2.3.2" />
+      <element id="library" level="project" name="Gradle: org.jogamp.jogl:jogl-all:natives-solaris-i586:2.3.2" />
+      <element id="library" level="project" name="Gradle: org.jogamp.jogl:newt:driver-kd:2.3.2" />
+      <element id="library" level="project" name="Gradle: org.jogamp.jogl:nativewindow:natives-linux-armv6:2.3.2" />
+      <element id="library" level="project" name="Gradle: org.jogamp.jogl:newt:driver-linux:2.3.2" />
+      <element id="library" level="project" name="Gradle: org.jogamp.jogl:nativewindow:natives-solaris-amd64:2.3.2" />
+      <element id="library" level="project" name="Gradle: org.jogamp.jogl:nativewindow:natives-macosx-universal:2.3.2" />
+      <element id="library" level="project" name="Gradle: org.jogamp.jogl:jogl-all:natives-linux-amd64:2.3.2" />
+      <element id="library" level="project" name="Gradle: org.jogamp.jogl:jogl-all:natives-windows-amd64:2.3.2" />
+      <element id="library" level="project" name="Gradle: org.jogamp.jogl:jogl-all:natives-android-armv6:2.3.2" />
+      <element id="library" level="project" name="Gradle: org.jogamp.jogl:newt:driver-osx:2.3.2" />
+      <element id="library" level="project" name="Gradle: org.jogamp.jogl:newt:driver-android:2.3.2" />
+      <element id="library" level="project" name="Gradle: org.jogamp.jogl:newt:driver-x11:2.3.2" />
+      <element id="library" level="project" name="Gradle: org.jogamp.jogl:newt:driver-win:2.3.2" />
+      <element id="library" level="project" name="Gradle: org.jogamp.jogl:newt:event:2.3.2" />
+      <element id="library" level="project" name="Gradle: org.openjfx:javafx-base:21.0.2" />
+      <element id="library" level="project" name="Gradle: org.openjfx:javafx-graphics:21.0.2" />
+      <element id="library" level="project" name="Gradle: xmlpull:xmlpull:1.1.3.1" />
+      <element id="library" level="project" name="Gradle: org.openjfx:javafx-base:win:21.0.2" />
+      <element id="library" level="project" name="Gradle: org.openjfx:javafx-graphics:win:21.0.2" />
+      <element id="library" level="project" name="Gradle: org.openjfx:javafx-controls:win:21.0.2" />
+      <element id="library" level="project" name="Gradle: org.openjfx:javafx-media:win:21.0.2" />
+      <element id="library" level="project" name="Gradle: com.fasterxml.jackson.core:jackson-core:2.21.4" />
+      <element id="library" level="project" name="Gradle: com.google.android:annotations:4.1.1.4" />
+      <element id="library" level="project" name="Gradle: com.google.api.grpc:grpc-google-common-protos:2.57.0" />
+      <element id="library" level="project" name="Gradle: com.google.api.grpc:proto-google-cloud-vertexai-v1:1.23.0" />
+      <element id="library" level="project" name="Gradle: com.google.api.grpc:grpc-google-iam-v1:1.52.0" />
+      <element id="library" level="project" name="Gradle: com.google.api.grpc:proto-google-iam-v1:1.52.0" />
+      <element id="library" level="project" name="Gradle: com.google.api.grpc:proto-google-common-protos:2.57.0" />
+      <element id="library" level="project" name="Gradle: com.google.api:api-common:2.49.0" />
+      <element id="library" level="project" name="Gradle: com.google.api:gax-httpjson:2.66.0" />
+      <element id="library" level="project" name="Gradle: com.google.api:gax-grpc:2.66.0" />
+      <element id="library" level="project" name="Gradle: com.google.auth:google-auth-library-credentials:1.35.0" />
+      <element id="library" level="project" name="Gradle: com.google.api:gax:2.66.0" />
+      <element id="library" level="project" name="Gradle: com.google.auth:google-auth-library-oauth2-http:1.35.0" />
+      <element id="library" level="project" name="Gradle: com.google.cloud:google-cloud-vertexai:1.23.0" />
+      <element id="library" level="project" name="Gradle: com.google.auto.value:auto-value-annotations:1.11.0" />
+      <element id="library" level="project" name="Gradle: com.google.guava:guava:33.4.0-jre" />
+      <element id="library" level="project" name="Gradle: com.google.http-client:google-http-client-gson:1.47.0" />
+      <element id="library" level="project" name="Gradle: com.google.http-client:google-http-client:1.47.0" />
+      <element id="library" level="project" name="Gradle: com.google.protobuf:protobuf-java-util:3.25.5" />
+      <element id="library" level="project" name="Gradle: com.google.re2j:re2j:1.7" />
+      <element id="library" level="project" name="Gradle: commons-codec:commons-codec:1.18.0" />
+      <element id="library" level="project" name="Gradle: io.opencensus:opencensus-api:0.31.1" />
+      <element id="library" level="project" name="Gradle: io.opencensus:opencensus-contrib-http-util:0.31.1" />
+      <element id="library" level="project" name="Gradle: io.perfmark:perfmark-api:0.27.0" />
+      <element id="library" level="project" name="Gradle: javax.annotation:javax.annotation-api:1.3.2" />
+      <element id="library" level="project" name="Gradle: org.apache.httpcomponents:httpclient:4.5.14" />
+      <element id="library" level="project" name="Gradle: org.checkerframework:checker-qual:3.49.0" />
+      <element id="library" level="project" name="Gradle: org.apache.httpcomponents:httpcore:4.4.16" />
+      <element id="library" level="project" name="Gradle: org.codehaus.mojo:animal-sniffer-annotations:1.24" />
+      <element id="library" level="project" name="Gradle: org.conscrypt:conscrypt-openjdk-uber:2.5.2" />
+      <element id="library" level="project" name="Gradle: org.threeten:threetenbp:1.7.0" />
+      <element id="library" level="project" name="Gradle: io.grpc:grpc-alts:1.70.0" />
+      <element id="library" level="project" name="Gradle: io.grpc:grpc-api:1.70.0" />
+      <element id="library" level="project" name="Gradle: io.grpc:grpc-auth:1.70.0" />
+      <element id="library" level="project" name="Gradle: io.grpc:grpc-context:1.70.0" />
+      <element id="library" level="project" name="Gradle: io.grpc:grpc-core:1.70.0" />
+      <element id="library" level="project" name="Gradle: io.grpc:grpc-googleapis:1.70.0" />
+      <element id="library" level="project" name="Gradle: io.grpc:grpc-grpclb:1.70.0" />
+      <element id="library" level="project" name="Gradle: io.grpc:grpc-inprocess:1.70.0" />
+      <element id="library" level="project" name="Gradle: io.grpc:grpc-netty-shaded:1.70.0" />
+      <element id="library" level="project" name="Gradle: io.grpc:grpc-protobuf:1.70.0" />
+      <element id="library" level="project" name="Gradle: io.grpc:grpc-protobuf-lite:1.70.0" />
+      <element id="library" level="project" name="Gradle: io.grpc:grpc-stub:1.70.0" />
+      <element id="library" level="project" name="Gradle: io.grpc:grpc-services:1.70.0" />
+      <element id="library" level="project" name="Gradle: io.grpc:grpc-xds:1.70.0" />
+      <element id="library" level="project" name="Gradle: io.grpc:grpc-util:1.70.0" />
+      <element id="extracted-dir" path="$USER_HOME$/.gradle/caches/modules-2/files-2.1/com.github.luben/zstd-jni/1.5.6-3/823b794106e4bcb80110f49408d1641231f25927/zstd-jni-1.5.6-3.jar" path-in-jar="/" />
+      <element id="extracted-dir" path="$USER_HOME$/.gradle/caches/modules-2/files-2.1/com.google.zxing/core/3.5.3/ca1349214a356cd7958651b2d5a0e1f3811a9c4b/core-3.5.3.jar" path-in-jar="/" />
+      <element id="library" level="project" name="Gradle: com.github.luben:zstd-jni:1.5.6-3" />
+      <element id="library" level="project" name="Gradle: com.google.zxing:core:3.5.3" />
+    </root>
+  </artifact>
+</component>

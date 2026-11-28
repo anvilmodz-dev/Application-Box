@@ -1,0 +1,71 @@
+.gradle
+build/
+!gradle/wrapper/gradle-wrapper.jar
+!**/src/main/**/build/
+!**/src/test/**/build/
+
+### IntelliJ IDEA ###
+.idea/modules.xml
+.idea/jarRepositories.xml
+.idea/compiler.xml
+.idea/libraries/
+.idea/workspace.xml
+.idea/tasks.xml
+.idea/inspectionProfiles/
+.idea/dictionaries/
+.idea/encodings.xml
+.idea/runConfigurations/
+*.iws
+*.iml
+*.ipr
+out/
+!**/src/main/**/out/
+!**/src/test/**/out/
+
+### Eclipse ###
+.apt_generated
+.classpath
+.factorypath
+.project
+.settings
+.springBeans
+.sts4-cache
+bin/
+!**/src/main/**/bin/
+!**/src/test/**/bin/
+
+### NetBeans ###
+/nbproject/private/
+/nbbuild/
+/dist/
+/nbdist/
+/.nb-gradle/
+
+### VS Code ###
+.vscode/
+
+### Mac OS ###
+.DS_Store
+
+### WAREK runtime data ###
+ApkBox_Environment/
+warek_memory_cache.dat
+apkbox_memory_cache.dat
+startup.txt
+temp_builds/
+grok_gen_*.bat
+*.log
+
+### Local configuration (user-specific, never commit) ###
+local.properties
+
+### Binaries & build outputs ###
+lib/
+*.jar
+*.class
+
+### OS generated ###
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+$RECYCLE.BIN/
