@@ -1,29 +1,36 @@
-# WAREK
+# AREK (Application Box)
 
 **Windows Android Reverse Engineering Kit**
 
-A.R.E.K is an open-source, community-run desktop toolkit for Android reverse
-engineering: APK decompilation and rebuild, smali/JNI injection, ad and
-protection scanning, device management, native instrumentation and media
+AREK is an open-source desktop toolkit for Android reverse engineering: APK
+decompiler, APK rebuild, smali injector, JNI injector, .so injector, APK signer,
+ad and protection scanning, device management, native instrumentation and media
 tooling, all in one JavaFX/Swing application.
 
-> by the anvil community
+Made by **inksthedev** for the community, built to be improved by the community.
+
+[Discord: https://discord.gg/azHyaRSXX3](https://discord.gg/azHyaRSXX3)
 
 ## Highlights
 
-- **APK Tool** - decompile, edit and rebuild APKs (apktool, zipalign, apksigner).
-  The recompile button builds **every** queued decompiled target in sequence,
-  then offers the optional Deep Scan (ads, protections, permissions).
+- **APK Tool / APK Decompiler** - decompile, edit and rebuild APKs (apktool, zipalign, apksigner).
+  The recompile button builds every queued decompiled target in sequence, then
+  offers the optional Deep Scan (ads, protections, permissions).
 - **APK SourcePack Injector** - smali, JNI and `.so` injection across targets.
-- **Smali Scanner / Sauron** - 20+ ad SDKs, protection detection and modding score.
+- **SmaliScanner / Sauron** - 20+ ad SDKs, protection detection and modding score.
 - **ADB Connector / Explorer** - USB, TCP/IP, QR pairing, file management.
 - **Screen Share** - one-click scrcpy mirroring from the pinned toolbar.
-- **AVD workshop** - emulator creation and integrity-bypass helpers.
+- **AVD Workshop** - emulator creation and integrity-bypass helpers.
 - **Frida** - PID scan, script execution, gadget and server workflows.
 - **Media tools** - YouTube/Instagram downloaders, FFmpeg utility, audio mastering.
 - **OwlCat AI** - bring-your-own-key assistant for analysis and batch scripting.
 - **Task Manager** - live process list with elapsed/CPU stats, end and restart.
 - **Credits** - every open-source dependency, licence and project link in-app.
+
+Keywords: APK decompiler, APK signer, APK tool, smali injector, JNI injector,
+.so injector, Android reverse engineering, APKTool, zipalign, adb, scrcpy,
+Frida, ADB connector, APK decompilation, APK modding, Android modding,
+reverse engineering toolkit, APK analysis, mobile reversing.
 
 ## UI
 
@@ -31,7 +38,6 @@ The pinned toolbar is always visible:
 
 `PANELS | CREDITS | TASKS | SCREEN SHARE | DISCORD | SETTINGS`
 
-The settings button becomes **CLOSE** while the settings view is open.
 All chrome resolves from the active FlatLaf theme through a single colour
 module, so text stays readable on every bundled theme (including light ones).
 
@@ -77,9 +83,9 @@ Decompiled/  Compiled/  Extracted/  Payloads/  Logs/  Resources/
 ## Community
 
 - Discord: https://discord.gg/azHyaRSXX3
-- Issues and pull requests are welcome. AREK exists to make reverse
-  engineering transparent and to push back on corporate lock-in and
-  user-hostile software practices.
+- Issues and pull requests are welcome. AREK was made by inksthedev for the
+  community and exists to make reverse engineering transparent and to push back
+  against corporate lock-in and user-hostile software practices.
 
 ## Privacy
 
