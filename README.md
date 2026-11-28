@@ -1,4 +1,4 @@
-# AREK (Application Box)
+# A.R.E.K ANDROID REVERSE ENGINEERING KIT (formally application Box)
 
 **Windows Android Reverse Engineering Kit**
 
