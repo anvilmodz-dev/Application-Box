@@ -555,18 +555,15 @@ public class adb_connector {
     /**
      * Resolves a concrete adb executable.
      *
-     * The old logic took the FIRST candidate file that exists. That breaks
-     * when launchers resolve different bundled copies: an IntelliJ run uses
-     * build/classes/java/ApkBox_Environment/Resources/adb.exe (stale copy)
-     * while the shipped JAR uses APKBOX/ApkBox_Environment/Resources/adb.exe
-     * (fresh copy). Different platform-tools versions start mutually
-     * incompatible adb servers, so each launcher killed the other's server
-     * and wireless devices vanished.
+     * Probes every candidate with `adb version`, parses the reported
+     * `Version X.Y.Z` line and picks the newest working binary. Launchers that
+     * resolve different bundled copies (an IDE build output versus the shipped
+     * JAR) therefore converge on the same adb and share one server; mutually
+     * incompatible platform-tools versions would otherwise kill each other's
+     * server and make wireless devices disappear.
      *
-     * This version probes EVERY candidate with `adb version`, parses the
-     * reported `Version X.Y.Z` line, and picks the NEWEST working binary.
-     * Both launchers therefore converge on the same adb and share one server.
-     * Candidate order is only a tie-breaker now.
+     * Candidate order in the list is the display order and the tie-breaker
+     * when two binaries report the same version.
      */
     public static synchronized String resolveAdbPath() {
         if (resolvedAdbPath != null) return resolvedAdbPath;
@@ -831,8 +828,7 @@ public class adb_connector {
         IDevice[] devices = debugBridge.getDevices();
         if (devices.length == 0) {
             lastOnlineNotified = 0;
-            // Print the zero-device hint once per episode (this used to reprint
-            // every 5 minutes via the 15s reconcile loop). Re-armed on next ONLINE.
+            // Print the zero-device hint once per episode; it is re-armed on the next ONLINE.
             if (!zeroDeviceHintLogged) {
                 boolean initialList = false;
                 try { initialList = debugBridge.hasInitialDeviceList(); } catch (Exception ignored) { }
@@ -850,14 +846,14 @@ public class adb_connector {
                 onlineCount++;
                 handleDeviceConnected(device);
             } else {
-                // Never silently drop non-ONLINE devices: tell the user WHY the
-                // tree stays empty (stale wireless port, RSA prompt, offline).
+                // Report non-ONLINE devices so the reason is visible (stale wireless
+                // port, RSA prompt, offline) rather than an empty tree.
                 appendToLog("[ADB] Device " + device.getSerialNumber() + " present but state=" + device.getState()
                         + " (need ONLINE). Unauthorized: accept the RSA prompt on the phone. Offline: reconnect via the connector panel.", "warning");
                 notifyStatus("Status: device " + device.getSerialNumber() + " is " + device.getState() + " (need ONLINE)", null);
             }
         }
-        // Heal a root label stuck at "Connecting...": whenever the online set
+        // Keep a root label in step with the online set: whenever devices
         // changes, publish the real state (only on change, so the 15s loop stays quiet).
         if (onlineCount != lastOnlineNotified) {
             lastOnlineNotified = onlineCount;
@@ -870,8 +866,8 @@ public class adb_connector {
     /**
      * Public refresh for the explorer's Refresh button. Re-scans the bridge for
      * connected devices, loading any newly-found ones and dropping devices that
-     * are no longer present. Known devices are not re-notified, so the tree is
-     * never reset. Starts the bridge if it is not up yet.
+     * are absent. Known devices are not re-notified and keep their tree node.
+     * Starts the bridge if it is not up yet.
      */
     public static void refreshDevices() {
         if (debugBridge == null) {
@@ -1172,7 +1168,7 @@ public class adb_connector {
                 main_frame.cacheManager.write_to_cache(CACHE_WIFI_TARGETS, target);
                 return;
             }
-            // Deduplicate by IP - keep only latest port per IP (stale ports accumulate otherwise, e.g. same IP with 40931/40561/41831)
+            // Deduplicate by IP: keep only the latest port per IP (e.g. 40931/40561/41831 on one host).
             java.util.LinkedHashMap<String, String> ipToTarget = new java.util.LinkedHashMap<>();
             for (String p : existing.split(",")) {
                 String t = p.trim();
@@ -1240,7 +1236,7 @@ public class adb_connector {
         IDevice dev = activeDevices.get(target);
         if (dev != null && dev.getState() == IDevice.DeviceState.ONLINE) return true;
         if (findConnectedTargetExact(target) != null) return true;
-        // Also consider any device with same IP as already connected - prevents stale port retries
+        // Any device with the same IP counts as connected, so older ports are not retried.
         // (e.g. cached 41831 but device is actually 40931 on same IP, still counts as connected)
         String ip = ipPartOf(target);
         for (Map.Entry<String, IDevice> e : activeDevices.entrySet()) {
@@ -1282,7 +1278,7 @@ public class adb_connector {
                 }
                 return;
             }
-            // Deduplicate cached list by IP - keep only latest port per IP (prunes stale 40931/40561/41831 duplicates).
+            // Deduplicate the cached list by IP: keep only the latest port per IP.
             // This reduces "3 cached targets" spam to just the one we are actually using.
             String dedupedCached = cached;
             try {

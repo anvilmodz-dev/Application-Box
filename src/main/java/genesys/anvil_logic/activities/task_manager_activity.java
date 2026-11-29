@@ -164,8 +164,7 @@ public class task_manager_activity {
         l.putClientProperty(app_theme.PROP_LABEL_KIND, app_theme.LABEL_TEXT);
         l.setOpaque(true);
         l.setBackground(app_theme.withAlpha(app_theme.accent(), 30));
-        l.putClientProperty(com.formdev.flatlaf.FlatClientProperties.STYLE,
-                "arc: 999; borderColor: " + app_theme.hex(app_theme.accent()) + ";");
+        l.putClientProperty(com.formdev.flatlaf.FlatClientProperties.STYLE, "arc: 999;");
         l.setBorder(BorderFactory.createCompoundBorder(
                 BorderFactory.createLineBorder(app_theme.innerBorder()),
                 BorderFactory.createEmptyBorder(2, 8, 2, 8)));

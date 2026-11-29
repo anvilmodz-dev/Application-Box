@@ -19,6 +19,39 @@ public final class owlcat_api_connections {
     private static final int READ_TIMEOUT_MS = owlcat_constants.READ_TIMEOUT_MS;
     private static final int RETRY_MAX = owlcat_constants.RETRY_MAX;
 
+    /**
+     * Connections currently streaming, keyed by the thread running them. A Stop
+     * aborts the matching socket so the run ends immediately instead of waiting
+     * for the read timeout.
+     */
+    private static final java.util.Map<Thread, HttpURLConnection> ACTIVE =
+            new java.util.concurrent.ConcurrentHashMap<>();
+
+    private static void register(HttpURLConnection c) {
+        if (c != null) ACTIVE.put(Thread.currentThread(), c);
+    }
+
+    private static void unregister() {
+        ACTIVE.remove(Thread.currentThread());
+    }
+
+    /** Aborts the stream owned by {@code thread} (no-op when it already finished). */
+    public static void abort(Thread thread) {
+        if (thread == null) return;
+        HttpURLConnection c = ACTIVE.remove(thread);
+        if (c == null) return;
+        try { c.disconnect(); } catch (Exception ignored) { }
+        owlcat_logger.info("api: stream aborted for " + thread.getName());
+    }
+
+    /** Aborts every live stream (used when the UI shuts down or a chat is discarded). */
+    public static void abortAll() {
+        for (HttpURLConnection c : new java.util.ArrayList<>(ACTIVE.values())) {
+            try { c.disconnect(); } catch (Exception ignored) { }
+        }
+        ACTIVE.clear();
+    }
+
     public static final class Msg {
         public final String role;
         public final String content;
@@ -238,6 +271,7 @@ public final class owlcat_api_connections {
         HttpURLConnection conn = null;
         try {
             conn = open(base, "/chat/completions", "POST", provider.get_api_key());
+            register(conn);
             byte[] bytes = jsonPayload.getBytes(StandardCharsets.UTF_8);
             conn.setFixedLengthStreamingMode(bytes.length);
             conn.connect();
@@ -253,7 +287,10 @@ public final class owlcat_api_connections {
             if (cancel.get()) throw new IOException("Cancelled");
             owlcat_logger.info("api: streamChat done chars=" + result.length());
             return result;
-        } finally { if (conn != null) conn.disconnect(); }
+        } finally {
+            unregister();
+            if (conn != null) conn.disconnect();
+        }
     }
 
     private static String streamGemini(owlcat_provider_config provider, String modelId, List<Msg> messages, double temperature, int maxTokens, AtomicBoolean cancel, StreamListener listener) throws IOException, ApiException {
@@ -287,6 +324,7 @@ public final class owlcat_api_connections {
         HttpURLConnection conn = null;
         try {
             conn = (HttpURLConnection) new URL(urlStr).openConnection();
+            register(conn);
             conn.setConnectTimeout(CONNECT_TIMEOUT_MS);
             conn.setReadTimeout(READ_TIMEOUT_MS);
             conn.setRequestMethod("POST");
@@ -307,7 +345,10 @@ public final class owlcat_api_connections {
             if (cancel.get()) throw new IOException("Cancelled");
             owlcat_logger.info("api: streamGemini done chars=" + result.length());
             return result;
-        } finally { if (conn != null) conn.disconnect(); }
+        } finally {
+            unregister();
+            if (conn != null) conn.disconnect();
+        }
     }
 
     private static String readStreamSse(HttpURLConnection conn, AtomicBoolean cancel, StreamListener listener, boolean isGemini) throws IOException {

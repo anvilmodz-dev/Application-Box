@@ -1,8 +1,8 @@
 package genesys.anvil_logic.modules.modding.apktool;
 
-import genesys.anvil_logic.modules.harness.harness_api_client;
-import genesys.anvil_logic.modules.harness.harness_provider_config;
-import genesys.anvil_logic.modules.harness.harness_provider_store;
+import genesys.anvil_logic.agent.owlcat_api_connections;
+import genesys.anvil_logic.agent.owlcat_provider_config;
+import genesys.anvil_logic.agent.owlcat_provider_store;
 
 import static genesys.anvil_logic.modules.modding.ai_use_case_prompt_headers.*;
 
@@ -27,21 +27,21 @@ public class ai_helpers {
 
     private static String callWithGuide(String prompt, String guide, double temp) {
         try {
-            harness_provider_store.load();
-            harness_provider_config chosen = null;
+            owlcat_provider_store.load();
+            owlcat_provider_config chosen = null;
             String model = null;
-            for (harness_provider_config p : harness_provider_store.enabled()) {
+            for (owlcat_provider_config p : owlcat_provider_store.enabled()) {
                 if (p.cached_models != null && !p.cached_models.isEmpty() && p.has_key()) { chosen = p; model = p.cached_models.get(0); break; }
             }
             if (chosen == null) {
-                for (harness_provider_config p : harness_provider_store.all()) if (p.has_key()) { chosen = p; model = p.cached_models!=null&&!p.cached_models.isEmpty()?p.cached_models.get(0):"openai/gpt-oss-120b"; break; }
+                for (owlcat_provider_config p : owlcat_provider_store.all()) if (p.has_key()) { chosen = p; model = p.cached_models!=null&&!p.cached_models.isEmpty()?p.cached_models.get(0):"openai/gpt-oss-120b"; break; }
             }
             if (chosen == null || model == null) return null;
-            java.util.List<harness_api_client.Msg> msgs = new java.util.ArrayList<>();
-            msgs.add(new harness_api_client.Msg("system", guide));
-            msgs.add(new harness_api_client.Msg("user", prompt));
+            java.util.List<owlcat_api_connections.Msg> msgs = new java.util.ArrayList<>();
+            msgs.add(new owlcat_api_connections.Msg("system", guide));
+            msgs.add(new owlcat_api_connections.Msg("user", prompt));
             java.util.concurrent.atomic.AtomicBoolean cancel = new java.util.concurrent.atomic.AtomicBoolean(false);
-            return harness_api_client.streamChat(chosen, model, msgs, temp, 4096, cancel, null);
+            return owlcat_api_connections.streamChat(chosen, model, msgs, temp, 4096, cancel, null);
         } catch (Exception e) { return null; }
     }
 

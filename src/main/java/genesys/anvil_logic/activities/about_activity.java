@@ -28,8 +28,8 @@ import static spawner.main_frame.appendToLog;
 
 /**
  * About view: what the kit is, its full feature list, every external tool and
- * library it depends on (as clickable cards to the official pages), and the
- * community links. Shown from the pinned toolbar next to Settings.
+ * library it depends on (as clickable cards to the official pages), and links.
+ * Shown from the pinned toolbar next to Settings.
  *
  * Vivid accents are painted as translucent tints; all text resolves from
  * spawner.app_theme at paint time so every flatlaf theme stays readable.
@@ -40,7 +40,7 @@ public class about_activity {
     private static final Logger log = Logger.getLogger(about_activity.class.getName());
 
     private static final String discord_invite_url = "https://discord.com/invite/azHyaRSXX3";
-    private static final String github_url = "https://github.com/anvilmodz-dev/Application-Box";
+    private static final String github_url = "https://github.com/inksthedev/AREK";
     private static final String font_ui = "Segoe UI";
     private static final String font_mono = "Consolas";
     private static final String arrow = "\u2197";
@@ -131,7 +131,7 @@ public class about_activity {
                     "System", "TS", 4),
             new feature_def("Credits",
                     "Every open-source dependency, licence and project link, available in-app.",
-                    "Community", "CR", 2),
+                    "Credits", "CR", 2),
             new feature_def("Privacy First",
                     "No telemetry by default. Optional anonymous events carry only an action label and version.",
                     "Privacy", "PV", 0)
@@ -204,7 +204,7 @@ public class about_activity {
             add_block(page, build_stats(), 12);
             add_block(page, build_features_section(), 12);
             add_block(page, build_dependencies_section(), 12);
-            add_block(page, build_community_section(), 10);
+            add_block(page, build_links_section(), 10);
             add_block(page, build_footer(), 0);
 
             JScrollPane sp = new JScrollPane(new scroll_host(page));
@@ -941,7 +941,7 @@ public class about_activity {
         if (!version.isEmpty()) chips.add(new tag_chip("v" + version.replaceFirst("^[vV]", ""), palette[0]));
         chips.add(new tag_chip("OPEN SOURCE", palette[4]));
         chips.add(new tag_chip("WINDOWS", palette[5]));
-        chips.add(new tag_chip("COMMUNITY RUN", palette[2]));
+        chips.add(new tag_chip("MADE BY INKS", palette[2]));
         chips.setMaximumSize(new Dimension(Integer.MAX_VALUE, 22));
         hero.add(chips);
         hero.add(Box.createVerticalStrut(10));
@@ -950,7 +950,7 @@ public class about_activity {
         JLabel sub = themed_label("Windows Android Reverse Engineering Kit", ui_font(Font.BOLD, 15), false);
         sub.setAlignmentX(Component.LEFT_ALIGNMENT);
         hero.add(sub);
-        JLabel by = themed_label("by the anvil community", ui_font(Font.PLAIN, 12), true);
+        JLabel by = themed_label(genesys.constants.APP_CREDIT, ui_font(Font.PLAIN, 12), true);
         by.setAlignmentX(Component.LEFT_ALIGNMENT);
         hero.add(by);
         hero.add(Box.createVerticalStrut(12));
@@ -1179,23 +1179,22 @@ public class about_activity {
         return r;
     }
 
-    private static JComponent build_community_section() {
+    private static JComponent build_links_section() {
         JPanel p = section_card();
-        p.add(new section_heading("Community", "Questions, keys, feature requests and release news", 2, 3));
+        p.add(new section_heading("Links", "Support, source and updates", 2, 3));
         p.add(Box.createVerticalStrut(8));
 
         flat_panel grid = new flat_panel(new wrap_grid_layout(380, 12));
         List<chip_def> dc = new ArrayList<>();
-        dc.add(new chip_def("COMMUNITY", palette[2]));
         dc.add(new chip_def("SUPPORT", palette[1]));
         grid.add(new info_card("Join the Discord",
-                "Get help, share findings and hear about releases first. Everyone is welcome.",
+                "Get help, share findings and hear about updates.",
                 "D", 1, 5, 2, dc, host_of(discord_invite_url), discord_invite_url, discord_invite_url));
         List<chip_def> gc = new ArrayList<>();
         gc.add(new chip_def("OPEN SOURCE", palette[4]));
         gc.add(new chip_def("ISSUES & PRS", palette[0]));
         grid.add(new info_card("Source on GitHub",
-                "Browse the code, report issues and open pull requests. Contributions are welcome.",
+                "Browse the code, report issues and open pull requests.",
                 "G", 4, 0, 2, gc, host_of(github_url), github_url, github_url));
         p.add(grid);
         p.add(Box.createVerticalStrut(10));
@@ -1206,7 +1205,7 @@ public class about_activity {
 
     private static JComponent build_footer() {
         String v = app_version();
-        JLabel l = themed_label("A.R.E.K" + (v.isEmpty() ? "" : " " + v) + "  \u00b7  by the anvil community  \u00b7  "
+        JLabel l = themed_label("A.R.E.K" + (v.isEmpty() ? "" : " " + v) + "  \u00b7  " + genesys.constants.APP_CREDIT + "  \u00b7  "
                 + "every bundled project keeps its own licence", ui_font(Font.PLAIN, 11), true);
         l.setBorder(BorderFactory.createEmptyBorder(4, 4, 0, 4));
         return l;

@@ -9,7 +9,7 @@ import static genesys.constants.APP_NAME;
 /**
  * Application access gate.
  *
- * Two accepted keys: the standard daily key and the community key. The
+ * Two accepted keys: the standard daily key and an alternate key. The
  * gate is a local convenience lock, not an account system.
  */
 public class kit_access_code {

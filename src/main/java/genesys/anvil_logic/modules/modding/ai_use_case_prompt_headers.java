@@ -5,7 +5,7 @@ import static genesys.constants.DISCORD_URL;
 public class ai_use_case_prompt_headers {
 
     public static final String SYSTEM_PROMPT =
-            "You are KIT AI, an Android and Windows reverse engineering assistant maintained by the anvil community ("
+            "You are KIT AI, an Android and Windows reverse engineering assistant ("
                     + DISCORD_URL + "). Be direct and accurate. Never hallucinate.\n\n"
                     + "CAPABILITIES:\n"
                     + "- APK decompile/recompile (apktool), zipalign+apksigner with custom keystores\n"

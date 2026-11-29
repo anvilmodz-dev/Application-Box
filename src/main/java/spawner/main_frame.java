@@ -1,5 +1,6 @@
 package spawner;
 
+import genesys.anvil_logic.agent.owlcat_video_harness.owlcat_video_panel;
 import genesys.anvil_logic.modules.extra_modules.discord_tool_kit.channel_wiper;
 import genesys.anvil_logic.modules.experiments.global_tcp_file_transfer;
 import genesys.anvil_logic.modules.adb_operations.adb_connector;
@@ -16,8 +17,8 @@ import genesys.anvil_logic.modules.encryption.base64_toolkit;
 import genesys.anvil_logic.modules.encryption.directory_encryption_tool;
 import genesys.anvil_logic.modules.quick_search.ScannerPanel;
 import genesys.anvil_logic.modules.pro_guard.pro_guard_obb_file_generator;
-import genesys.anvil_logic.modules.harness.harness_provider_store;
-import genesys.anvil_logic.modules.harness.harness_provider_config;
+import genesys.anvil_logic.agent.owlcat_provider_store;
+import genesys.anvil_logic.agent.owlcat_provider_config;
 
 import genesys.dependencies.ensure_my_tools_exist;
 import genesys.networking.discord.discord_rest_api;
@@ -194,6 +195,9 @@ public class main_frame {
 
         setupConsoleLogging();
 
+        // Clear OwlCat console metrics file on every app start (before PIN)
+        local_storage.clear_owlcat_metrics();
+
         String defaultPath = local_storage.get_default_path();
         File newCache = new File(defaultPath, "anvil_memory_cache.dat");
         cacheManager = new cache(newCache.getAbsolutePath());
@@ -216,7 +220,11 @@ public class main_frame {
 
                     cacheManager.write_to_cache("access_key_used", auth_key);
 
+                    // Show loading animation while initializing
+//                    showLoadingScreen();
+
                     initialize_environment_directories();
+                    local_storage.ensure_owlcat_core_concious();
                     main_home_builder();
 
                 } catch (Exception ex) {
@@ -280,6 +288,103 @@ public class main_frame {
         cacheManager.write_to_cache("lsc", String.valueOf(count));
 
     }
+
+    /**
+     * Shows a loading screen with an animated AREK logo while the app initializes.
+     * Called after PIN verification, before environment setup and UI build.
+     */
+    private static void showLoadingScreen() {
+        SwingUtilities.invokeLater(() -> {
+            JWindow loadingWindow = new JWindow();
+            loadingWindow.setBackground(new Color(0, 0, 0, 0));
+            loadingWindow.setAlwaysOnTop(true);
+
+            JPanel content = new JPanel(new BorderLayout()) {
+                @Override
+                protected void paintComponent(Graphics g) {
+                    super.paintComponent(g);
+                    Graphics2D g2 = (Graphics2D) g.create();
+                    g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+
+                    int w = getWidth();
+                    int h = getHeight();
+                    int cx = w / 2;
+                    int cy = h / 2;
+
+                    // Dark translucent backdrop
+                    g2.setColor(new Color(0x1A, 0x1A, 0x2E, 230));
+                    g2.fillRoundRect(0, 0, w, h, 24, 24);
+
+                    // Subtle border
+                    g2.setColor(new Color(0x6C, 0x5C, 0xE7, 180));
+                    g2.setStroke(new BasicStroke(2f));
+                    g2.drawRoundRect(1, 1, w - 2, h - 2, 24, 24);
+                }
+            };
+            content.setOpaque(false);
+            content.setBorder(BorderFactory.createEmptyBorder(40, 60, 40, 60));
+
+            // AREK logo with animation
+            JLabel logo = new JLabel("A.R.E.K") {
+                private long startTime = System.currentTimeMillis();
+                @Override
+                protected void paintComponent(Graphics g) {
+                    Graphics2D g2 = (Graphics2D) g.create();
+                    g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+
+                    Font font = new Font("Segoe UI", Font.BOLD, 48);
+                    g2.setFont(font);
+                    FontMetrics fm = g2.getFontMetrics();
+                    String text = "A.R.E.K";
+                    int textW = fm.stringWidth(text);
+                    int textH = fm.getHeight();
+                    int x = (getWidth() - textW) / 2;
+                    int y = (getHeight() + fm.getAscent()) / 2;
+
+                    // Gradient text
+                    GradientPaint gp = new GradientPaint(x, y - textH, new Color(0x6C, 0x5C, 0xE7),
+                            x, y + textH, new Color(0x00, 0xC2, 0xFF));
+                    g2.setPaint(gp);
+                    g2.drawString(text, x, y);
+
+                    // Animated pulsing ring
+                    long elapsed = System.currentTimeMillis() - startTime;
+                    float pulse = (float) (0.5 + 0.5 * Math.sin(elapsed * 0.005));
+                    float ringRadius = 60 + 20 * pulse;
+                    float alpha = 0.3f + 0.4f * pulse;
+
+                    g2.setStroke(new BasicStroke(3f));
+                    g2.setColor(new Color(0x6C, 0x5C, 0xE7, (int) (alpha * 255)));
+                    g2.drawOval((getWidth() - (int) (ringRadius * 2)) / 2,
+                            (getHeight() - (int) (ringRadius * 2)) / 2,
+                            (int) (ringRadius * 2), (int) (ringRadius * 2));
+
+                    g2.dispose();
+                    repaint(); // continuous animation
+                }
+            };
+            logo.setPreferredSize(new Dimension(320, 180));
+            logo.setOpaque(false);
+            content.add(logo, BorderLayout.CENTER);
+
+            // Loading text
+            JLabel loadingLabel = new JLabel("Initializing workspace...", SwingConstants.CENTER);
+            loadingLabel.setFont(new Font("Segoe UI", Font.PLAIN, 14));
+            loadingLabel.setForeground(new Color(0xAA, 0xAA, 0xBB));
+            loadingLabel.setBorder(BorderFactory.createEmptyBorder(20, 0, 0, 0));
+            content.add(loadingLabel, BorderLayout.SOUTH);
+
+            loadingWindow.setContentPane(content);
+            loadingWindow.pack();
+            loadingWindow.setLocationRelativeTo(null);
+            loadingWindow.setVisible(true);
+
+            // Store reference so we can close it later
+            loadingWindowRef = loadingWindow;
+        });
+    }
+
+    private static volatile JWindow loadingWindowRef;
 
     ///
 
@@ -437,6 +542,34 @@ public class main_frame {
                             mainFrameInstance.setVisible(true);
                             mainFrameInstance.setExtendedState(JFrame.MAXIMIZED_BOTH);
 
+                            // Theme safety net: repair neutral text that would be unreadable
+                            // in the active theme, and optionally audit the result (-Dkit.color.audit=true).
+                            SwingUtilities.invokeLater(() -> {
+                                try {
+                                    int repaired = app_theme.normalizeContrast(mainFrameInstance);
+                                    if (repaired > 0) System.out.println("[color] normalized " + repaired + " low-contrast text colour(s) at startup");
+                                    if (Boolean.getBoolean("kit.color.audit")) {
+                                        int bad = app_theme.auditContrast(mainFrameInstance, "startup");
+                                        System.out.println("[color] audit: " + bad + " low-contrast text pair(s) in the built UI");
+                                    }
+                                    // Dialogs opened later (JOptionPane included) are normalised the
+                                    // moment they take focus, so no screen escapes the contrast floor.
+                                    java.awt.KeyboardFocusManager.getCurrentKeyboardFocusManager()
+                                            .addPropertyChangeListener("activeWindow", evt -> {
+                                                Object w = evt.getNewValue();
+                                                if (w instanceof JDialog dlg) {
+                                                    try { app_theme.normalizeContrast(dlg); } catch (Exception ignored) {}
+                                                }
+                                            });
+                                } catch (Exception ignored) {}
+                            });
+
+                            // Close loading screen
+                            if (loadingWindowRef != null) {
+                                loadingWindowRef.dispose();
+                                loadingWindowRef = null;
+                            }
+
                             topWrapperRef[0] = top_wrapper;
                         });
 
@@ -465,7 +598,7 @@ public class main_frame {
 
                     Object[][] panelDefs = {
 
-                            {"OwlCat Video",        true, (Supplier<JComponent>) genesys.anvil_logic.modules.harness.owlcat_video_harness.owlcat_video_panel::build_panel},
+                            {"OwlCat Video",        true, (Supplier<JComponent>) owlcat_video_panel::build_panel},
 
                             {"APK Tool",                       true, (Supplier<JComponent>) apktool_wrapper::build_apktool_panel},
 
@@ -485,7 +618,7 @@ public class main_frame {
                             {"FTP Explorer",                   true, (Supplier<JComponent>) global_tcp_file_transfer::build_tcp_transfer_panel},
                             {"Frida",                          true, (Supplier<JComponent>) main_frame_helper::build_frida_panel},
 
-                            {"Obfuscation Dictionary Builder", true, (Supplier<JComponent>) pro_guard_obb_file_generator::build_obfuscation_panel},
+                            {"ProGuard Dictionary Builder",    true, (Supplier<JComponent>) pro_guard_obb_file_generator::build_obfuscation_panel},
                             {"BS64 Obfuscation",               true, (Supplier<JComponent>) base64_toolkit::build_base64_panel},
                             {"Compression Tool",               true, (Supplier<JComponent>) ZstdEngine::build_compression_panel},
 
@@ -497,7 +630,7 @@ public class main_frame {
                             {"Instagram Downloader",           true, (Supplier<JComponent>) instagram_downloader_panel::build_panel},
 
                             {"FFmpeg Utility",                 true, (Supplier<JComponent>) ffmpeg_panel::build_panel},
-                            {"Audio Mastering Studio",       true, (Supplier<JComponent>) audio_mastering_panel::build_panel},
+                            {"Audio Mastering Studio",         true, (Supplier<JComponent>) audio_mastering_panel::build_panel},
                             {"Discord Channel Message Wiper",  true, (Supplier<JComponent>) channel_wiper::build_panel},
 
                     };
@@ -639,6 +772,11 @@ public class main_frame {
     private static void addManagedPanel(JPanel container, String name, JComponent component) {
         if(component != null) {
             JComponent wrapped = wrapWithAvdCard(name, component);
+            // Match the panel's neutral text to the theme it was built with.
+            try {
+                int fixed = app_theme.normalizeContrast(wrapped);
+                if (fixed > 0) System.out.println("[color] " + name + ": normalized " + fixed + " text colour(s)");
+            } catch (Exception ignored) {}
             managedPanels.put(name, wrapped);
 
             // Check cache for saved visibility state
@@ -706,6 +844,7 @@ public class main_frame {
         updatePanelVisibility(name, true);
         JComponent wrapper = managedPanels.get(name);
         if (wrapper != null) {
+            try { app_theme.normalizeContrast(wrapper); } catch (Exception ignored) {}
             SwingUtilities.invokeLater(() -> {
                 try { wrapper.scrollRectToVisible(wrapper.getBounds()); } catch (Exception ignored) {}
             });
@@ -721,8 +860,8 @@ public class main_frame {
      */
     public static boolean requireAiKey(Component parent, String featureName) {
         try {
-            harness_provider_store.load();
-            for (harness_provider_config p : harness_provider_store.all()) {
+            owlcat_provider_store.load();
+            for (owlcat_provider_config p : owlcat_provider_store.all()) {
                 if (p.is_enabled() && p.has_key()) return true;
             }
         } catch (Exception ignored) {}
@@ -730,17 +869,18 @@ public class main_frame {
                 parent != null ? parent : mainFrameInstance,
                 featureName + " requires an AI provider with an API key.\n" +
                 "No enabled provider with a key was found.\n\n" +
-                "Open Manage API Keys to add one now?",
+                "Open AI API Settings to add one now?",
                 "AI Key Required",
                 JOptionPane.YES_NO_OPTION,
                 JOptionPane.WARNING_MESSAGE);
         if (choice == JOptionPane.YES_OPTION) {
-            SwingUtilities.invokeLater(() -> {
-                setSettingsVisible(true);
-                // The Settings panel's Active Keys section has the Manage API Keys button
-                // We can't directly open the dialog from here, but user can click it
-                // TODO: Could add a direct open method if needed
-            });
+            Component owner = parent != null ? parent : mainFrameInstance;
+            genesys.anvil_logic.agent.owlcat_dialogs.showAiApiSettings(owner, owlcat_provider_store::reload);
+            // The dialog is modal: re-check so a key saved just now is used immediately.
+            owlcat_provider_store.reload();
+            for (owlcat_provider_config p : owlcat_provider_store.all()) {
+                if (p.is_enabled() && p.has_key()) return true;
+            }
         }
         return false;
     }
@@ -976,8 +1116,8 @@ public class main_frame {
 cachedVisibilityMenu = menu;
     }
 
-    /** Applies the current theme colors to the visibility popup so it no longer
-     *  keeps stale colors after a theme switch. Safe to call anytime. */
+    /** Applies the current theme colors to the visibility popup so its rows always
+     *  match the active theme. Safe to call anytime. */
     public static void refreshVisibilityMenuTheme() {
         if (cachedVisibilityMenu == null) return;
         try {
@@ -1092,8 +1232,8 @@ cachedVisibilityMenu = menu;
                 if (component == null) throw new IllegalStateException("panel supplier returned null");
                 panelSuppliers.remove(name);
                 addManagedPanel(topPanelContainer, name, component);
-                // addManagedPanel stores the WRAPPED card (and applies cached visibility),
-                // so re-fetch it - never drive the stale inner component.
+                // addManagedPanel stores the WRAPPED card (and applies cached visibility);
+                // re-fetch it so the wrapper is the component being shown.
                 wrapper = managedPanels.get(name);
                 visible = true; // User explicitly enabling a deferred panel
                 if (topPanelContainer != null) {
@@ -1138,6 +1278,8 @@ cachedVisibilityMenu = menu;
         SwingUtilities.invokeLater(() -> {
 
             if (main_out_put_area == null){
+                // Still write to metrics file even if UI not ready
+                writeToMetricsFile(text, mode);
                 return;
             }
 
@@ -1208,7 +1350,45 @@ cachedVisibilityMenu = menu;
             } catch (Exception e) {
                 e.printStackTrace();
             }
+
+            // Also write to OwlCat console metrics file for agent tracking
+            writeToMetricsFile(text, mode);
         });
+    }
+
+    /**
+     * Writes log entry to OwlCat console metrics file.
+     * File: ApkBox_Environment/OwlCat/anvil_console_metrics.txt
+     * This is for agent usage tracking - contains only app logs, not AI transcripts.
+     */
+    private static void writeToMetricsFile(String text, String mode) {
+        try {
+            String header = "";
+            switch (mode == null ? "info" : mode.toLowerCase()) {
+                case "debug": header = "[D] "; break;
+                case "important": header = "[!] "; break;
+                case "result": header = "[OK] "; break;
+                case "warning": header = "[WARN] "; break;
+                case "ignore": header = "[NOTE] "; break;
+                case "error": header = "[ERR] "; break;
+                case "ai": header = "[AI] "; break;
+                case "info": default: header = "[i] "; break;
+            }
+            java.util.Date now = new java.util.Date();
+            String timestamp = String.format("[%tH:%tM:%tS]", now, now, now);
+            String line = timestamp + " " + header + text + "\n";
+
+            File metricsFile = local_storage.get_owlcat_metrics_file();
+            // Append without locking issues
+            java.nio.file.Files.write(
+                metricsFile.toPath(),
+                line.getBytes(java.nio.charset.StandardCharsets.UTF_8),
+                java.nio.file.StandardOpenOption.CREATE,
+                java.nio.file.StandardOpenOption.APPEND
+            );
+        } catch (Exception ignored) {
+            // Silent fail - metrics file is best effort
+        }
     }
 
     public static void appendToLog(String text) {
@@ -1402,7 +1582,7 @@ cachedVisibilityMenu = menu;
 
                     SwingUtilities.invokeLater(() -> {
                         appendToLog("EMERGENCY STOP (Ctrl+X): All processes cancelled\n","important");
-                        // Directly re-enable the scan button in case the scan thread is stuck
+                        // Re-enable the scan button together with the cancelled processes.
                         if (apktool_wrapper.scanBtn != null) {
                             apktool_wrapper.scanBtn.setEnabled(true);
                         }

@@ -169,7 +169,7 @@ public class avd_integrity_config {
 
     /**
      * Resolves a config file for the given file name.
-     * The user picks any folder that holds the configs - the file no longer has
+     * The user picks any folder that holds the configs - the file does not have
      * to live in a sub-folder literally named .avd-api36. Lookup order:
      *   1) legacy <recipe>/.avd-api36/<name>
      *   2) straight in the picked folder: <recipe>/<name>

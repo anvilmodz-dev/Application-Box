@@ -112,6 +112,151 @@ public final class app_theme {
         return readable(c, panelBg(), 4.5);
     }
 
+    /** Contrast-safe variant of a colour drawn on a card/panel surface. */
+    public static Color onCard(Color c) {
+        return readable(c, cardBg(), 4.5);
+    }
+
+    /** Flattens a translucent colour over an opaque one (what the eye actually sees). */
+    public static Color flatten(Color c, Color bg) {
+        if (c == null) return bg == null ? surfaceBg() : bg;
+        if (bg == null) bg = surfaceBg();
+        float a = Math.max(0f, Math.min(1f, c.getAlpha() / 255f));
+        return new Color(
+                Math.round(c.getRed() * a + bg.getRed() * (1 - a)),
+                Math.round(c.getGreen() * a + bg.getGreen() * (1 - a)),
+                Math.round(c.getBlue() * a + bg.getBlue() * (1 - a)));
+    }
+
+    /** A "neutral" colour is grey/white/black - safe to swap for a theme token. */
+    public static boolean isNeutral(Color c) {
+        if (c == null) return false;
+        float[] hsb = Color.RGBtoHSB(c.getRed(), c.getGreen(), c.getBlue(), null);
+        return hsb[1] <= 0.14f;
+    }
+
+    // ===================== contrast normalisation =====================
+
+    /**
+     * The background the user actually sees behind {@code c}: the first opaque
+     * ancestor (including non-opaque cards that paint their own fill), falling
+     * back to the panel surface.
+     */
+    public static Color effectiveBackground(Component c) {
+        Component cursor = c;
+        int guard = 0;
+        while (cursor != null && guard++ < 32) {
+            if (cursor instanceof RoundedCard rc && rc.bgColor != null) return flatten(rc.bgColor, surfaceBg());
+            if (cursor instanceof GlassPanel gp && gp.fill != null) return flatten(gp.fill, surfaceBg());
+            if (cursor instanceof JComponent jc && jc.isOpaque() && jc.getBackground() != null) {
+                return flatten(jc.getBackground(), surfaceFallback(jc));
+            }
+            cursor = cursor.getParent();
+        }
+        return panelBg();
+    }
+
+    private static Color surfaceFallback(JComponent c) {
+        Color bg = c.getBackground();
+        return bg == null || bg.getAlpha() < 255 ? panelBg() : bg;
+    }
+
+    /**
+     * Repairs low-contrast *neutral* text (greys, white, black) anywhere in the
+     * tree. Brand/semantic colours are left alone so intentional accents keep
+     * their hue; disabled components are skipped because low contrast is their
+     * meaning. Returns the number of colours repaired.
+     *
+     * <p>Runs after every theme switch and whenever a panel is presented, so text
+     * always meets the contrast floor of the active theme.</p>
+     */
+    public static int normalizeContrast(Container root) {
+        if (root == null) return 0;
+        return normalizeContrast(root, 0);
+    }
+
+    private static int normalizeContrast(Component c, int depth) {
+        if (c == null || depth > 40) return 0;
+        int fixed = 0;
+        if (canHoldText(c) && c.isEnabled() && !Boolean.TRUE.equals(
+                c instanceof JComponent jc0 ? jc0.getClientProperty(PROP_KEEP_COLOR) : null)) {
+            Color fg = c.getForeground();
+            if (fg != null && isNeutral(fg)) {
+                Color bg = effectiveBackground(c);
+                double ratio = contrast(fg, bg);
+                if (ratio < MIN_TEXT_CONTRAST) {
+                    // Prefer the theme's own text tokens: a hardcoded grey almost always
+                    // means "normal" or "muted" text, and the tokens are already calibrated.
+                    Color repaired = nearestToken(fg);
+                    if (contrast(repaired, bg) < TARGET_TEXT_CONTRAST) {
+                        repaired = readable(fg, bg, TARGET_TEXT_CONTRAST);
+                    }
+                    if (contrast(repaired, bg) < MIN_TEXT_CONTRAST) {
+                        repaired = luminance(bg) < 0.5 ? Color.WHITE : new Color(0x101014);
+                    }
+                    c.setForeground(repaired);
+                    fixed++;
+                }
+            }
+        }
+        if (c instanceof Container container) {
+            for (Component child : container.getComponents()) fixed += normalizeContrast(child, depth + 1);
+        }
+        return fixed;
+    }
+
+    private static boolean canHoldText(Component c) {
+        return c instanceof JLabel || c instanceof AbstractButton || c instanceof javax.swing.text.JTextComponent
+                || c instanceof JTabbedPane || c instanceof JToolTip;
+    }
+
+    /**
+     * The theme token closest to a given colour: muted() for "secondary" greys,
+     * text() for everything else. Keeps the repair looking like the theme instead
+     * of a random mid-grey.
+     */
+    private static Color nearestToken(Color fg) {
+        Color mutedToken = muted();
+        Color textToken = text();
+        double mutedDelta = Math.abs(luminance(fg) - luminance(mutedToken));
+        double textDelta = Math.abs(luminance(fg) - luminance(textToken));
+        return mutedDelta <= textDelta ? mutedToken : textToken;
+    }
+
+    /** WCAG body-text floor/ceiling used by the normaliser. */
+    public static final double MIN_TEXT_CONTRAST = 4.0;
+    public static final double TARGET_TEXT_CONTRAST = 4.5;
+    public static final String PROP_KEEP_COLOR = "KIT.keep.color";
+
+    /** Logs every remaining low-contrast text pair (developer colour sanity pass). */
+    public static int auditContrast(Container root, String tag) {
+        return auditContrast(root, tag, 0);
+    }
+
+    private static int auditContrast(Component c, String tag, int depth) {
+        if (c == null || depth > 40) return 0;
+        int bad = 0;
+        if (canHoldText(c) && c.isEnabled() && c.isVisible()) {
+            Color fg = c.getForeground();
+            if (fg != null) {
+                Color bg = effectiveBackground(c);
+                double ratio = contrast(fg, bg);
+                if (ratio < MIN_TEXT_CONTRAST) {
+                    bad++;
+                    if (bad <= 12) {
+                        System.out.println("[color] " + tag + ": " + c.getClass().getSimpleName()
+                                + " fg=" + hex(fg) + " bg=" + hex(bg)
+                                + " contrast=" + String.format(java.util.Locale.ROOT, "%.2f", ratio));
+                    }
+                }
+            }
+        }
+        if (c instanceof Container container) {
+            for (Component child : container.getComponents()) bad += auditContrast(child, tag, depth + 1);
+        }
+        return bad;
+    }
+
     // ===================== layered background depths =====================
 
     public static Color surfaceBg() {
@@ -256,6 +401,9 @@ public final class app_theme {
                 refreshTheme((Container) c);
             }
         }
+        // Second pass: repair any neutral text that would be unreadable on the new theme.
+        int repaired = normalizeContrast(root);
+        if (repaired > 0) System.out.println("[color] normalized " + repaired + " low-contrast text colour(s) after theme change");
         root.revalidate();
         root.repaint();
     }
@@ -273,11 +421,15 @@ public final class app_theme {
     }
 
     public static Color text() {
-        return readable(ui("Label.foreground", new Color(220, 225, 235)), panelBg(), 4.5);
+        return readable(ui("Label.foreground", new Color(220, 225, 235)), panelBg(), 7.0);
     }
 
+    /**
+     * Secondary text at WCAG AA body contrast on every theme, so hints and
+     * labels stay readable on both light and dark surfaces.
+     */
     public static Color muted() {
-        return readable(ui("Label.disabledForeground", new Color(130, 135, 160)), panelBg(), 3.0);
+        return readable(ui("Label.disabledForeground", new Color(130, 135, 160)), panelBg(), 4.5);
     }
 
     public static Color accent() {
@@ -513,11 +665,8 @@ public final class app_theme {
         JButton b = new JButton(text);
         b.setFont(new Font("Segoe UI", Font.PLAIN, 11));
         b.setMargin(new Insets(SPACE_6, SPACE_16, SPACE_6, SPACE_16));
-        Color ac = accent();
-        // Explicit border width + matching foreground so the outline is
-        // clearly visible and consistent across themes (never faded).
-        b.putClientProperty(com.formdev.flatlaf.FlatClientProperties.STYLE,
-                "arc: 10; borderWidth: 2; borderColor: $Component.accentColor; foreground: $Component.accentColor; focusWidth: 0; background: null;");
+        // FlatButtonUI style keys: arc, borderWidth, borderColor, foreground, focusWidth, background.
+        b.putClientProperty(com.formdev.flatlaf.FlatClientProperties.STYLE, "arc: 10; borderWidth: 2; borderColor: $Component.accentColor; foreground: $Component.accentColor; focusWidth: 0; background: null;");
         b.setFocusPainted(false);
         return b;
     }

@@ -6,9 +6,9 @@ import java.awt.*;
 import java.awt.event.*;
 import java.io.*;
 
-import genesys.anvil_logic.modules.harness.harness_api_client;
-import genesys.anvil_logic.modules.harness.harness_provider_config;
-import genesys.anvil_logic.modules.harness.harness_provider_store;
+import genesys.anvil_logic.agent.owlcat_api_connections;
+import genesys.anvil_logic.agent.owlcat_provider_config;
+import genesys.anvil_logic.agent.owlcat_provider_store;
 
 import static genesys.networking.tools.network_tools.send_metric_data;
 import static spawner.main_frame.appendToLog;
@@ -237,10 +237,10 @@ public class commands {
     private static String askQuick(String prompt, String systemGuide) {
         if (!spawner.main_frame.requireAiKey(spawner.main_frame.mainFrameInstance, "Grok Console")) return null;
         try {
-            harness_provider_store.load();
-            harness_provider_config chosen = null;
+            owlcat_provider_store.load();
+            owlcat_provider_config chosen = null;
             String model = null;
-            for (harness_provider_config p : harness_provider_store.enabled()) {
+            for (owlcat_provider_config p : owlcat_provider_store.enabled()) {
                 if (p.cached_models != null && !p.cached_models.isEmpty() && p.has_key()) {
                     chosen = p;
                     model = p.cached_models.get(0);
@@ -248,7 +248,7 @@ public class commands {
                 }
             }
             if (chosen == null) {
-                for (harness_provider_config p : harness_provider_store.all()) {
+                for (owlcat_provider_config p : owlcat_provider_store.all()) {
                     if (p.has_key()) {
                         chosen = p;
                         model = p.label.contains("gpt") ? "gpt-4o-mini" : "openai/gpt-oss-120b";
@@ -258,11 +258,11 @@ public class commands {
                 }
             }
             if (chosen == null || model == null) return null;
-            java.util.List<harness_api_client.Msg> msgs = new java.util.ArrayList<>();
-            if (systemGuide != null && !systemGuide.isEmpty()) msgs.add(new harness_api_client.Msg("system", systemGuide));
-            msgs.add(new harness_api_client.Msg("user", prompt));
+            java.util.List<owlcat_api_connections.Msg> msgs = new java.util.ArrayList<>();
+            if (systemGuide != null && !systemGuide.isEmpty()) msgs.add(new owlcat_api_connections.Msg("system", systemGuide));
+            msgs.add(new owlcat_api_connections.Msg("user", prompt));
             java.util.concurrent.atomic.AtomicBoolean cancel = new java.util.concurrent.atomic.AtomicBoolean(false);
-            return harness_api_client.streamChat(chosen, model, msgs, 0.2, 4096, cancel, null);
+            return owlcat_api_connections.streamChat(chosen, model, msgs, 0.2, 4096, cancel, null);
         } catch (Exception e) {
             appendToLog("Quick ask failed: " + e.getMessage(), "error");
             return null;

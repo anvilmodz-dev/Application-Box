@@ -19,6 +19,7 @@ import java.util.concurrent.atomic.AtomicReference;
 import genesys.memory.cache;
 import java.util.prefs.Preferences;
 
+
 /**
  * OwlCat Agent UI - all interface code in one class.
  * Shown as a full activity via agent_activity when the Agent toolbar button is clicked.
@@ -44,20 +45,45 @@ public final class owlcat_interface {
     private static JButton stopBtn;
     private static JPanel composerActionPanel;
     private static CardLayout composerActionLayout;
-    private static JPanel providersListPanel;
     private static JSplitPane centerSplit;
     private static JSplitPane verticalSplit;
+
     private static boolean streamingCardOpen = false;
     private static JPanel lastStreamingWrapper = null;
+    /** Assistant event currently owning the streaming card (identity compared). */
+    private static Object activeStreamEvent = null;
+    /** Assistant messages already finalized - late streaming updates for them are dropped. */
+    private static final java.util.Set<owlcat_session.AgentEvent> finalizedStreams =
+            java.util.Collections.synchronizedSet(
+                    java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>()));
 
-    private static final Color GLASS_BG = app_theme.glassPanelBg();
-    private static final Color GLASS_BORDER = app_theme.accentBorder();
-    private static final Color ACCENT = app_theme.accent();
-    private static final Color ACCENT2 = app_theme.accent2();
-    private static final Color BG_DARK = app_theme.panelBg();
-    private static final Color CARD_BG = app_theme.glassCardBg();
+    /** Provider ids whose model list is currently being fetched automatically. */
+    private static final java.util.Set<String> autoFetchingProviders = java.util.Collections.synchronizedSet(new java.util.HashSet<>());
 
-    private static class ModelEntry {
+    // Thinking animation overlay
+    private static owlcat_animations.ThinkingOverlay thinkingOverlay;
+    /** Layered pane that hosts the chat and the thinking overlay. */
+    private static JLayeredPane chatLayer;
+
+    // All colours resolve from the active FlatLaf theme at paint time, so bubbles
+    // and text always belong to the theme that is currently active.
+    private static Color glassBg() { return app_theme.glassPanelBg(); }
+    private static Color glassBorder() { return app_theme.accentBorder(); }
+    private static Color accentColor() { return app_theme.accent(); }
+    private static Color accent2Color() { return app_theme.accent2(); }
+    private static Color surfaceColor() { return app_theme.panelBg(); }
+    private static Color cardColor() { return app_theme.glassCardBg(); }
+
+    /** Text colour that always stays readable on the given card fill. */
+    private static Color readableOn(Color text, Color fill) {
+        return app_theme.readable(text, app_theme.flatten(fill, app_theme.panelBg()), 4.5);
+    }
+
+    private static String toHex(Color c) {
+        return String.format("#%02X%02X%02X", c.getRed(), c.getGreen(), c.getBlue());
+    }
+
+    public static class ModelEntry {
         final String providerId; final String providerLabel; final String baseUrl; final String modelId;
         ModelEntry(String pId, String pLabel, String url, String m) { providerId=pId; providerLabel=pLabel; baseUrl=url; modelId=m; }
         @Override public String toString() { return modelId; }
@@ -68,8 +94,8 @@ public final class owlcat_interface {
     private static String pendingStreamBody = null;
     private static Timer streamThrottleTimer = null;
 
-    private static JPanel harnessRootPanel;
-    private static Container harnessOriginalParent;
+    private static JPanel owlcatRootPanel;
+    private static Container owlcatOriginalParent;
     private static JFrame detachedFrame;
     private static boolean isDetached = false;
     private static JButton detachBtn;
@@ -85,6 +111,64 @@ public final class owlcat_interface {
     private static final Map<String, Long> chatTokenTotals = new HashMap<>();
     private static final Map<String, Long> workspaceTokenTotals = new HashMap<>();
     private static DefaultListModel<String> workspaceListModel;
+
+    // Missing fields that were accidentally removed
+    private static String activeChatKey = "";
+    private static boolean rebuildingNavigation = false;
+    private static final Map<String, String> modelAvailability = new java.util.concurrent.ConcurrentHashMap<>();
+
+    // ===================== Public Getters for owlcat_dialogs =====================
+
+    public static JTextField getProjectField() { return projectField; }
+    public static JComboBox<owlcat_provider_config> getProviderCombo() { return providerCombo; }
+    public static JButton getModelPickButton() { return modelPickButton; }
+    public static ModelEntry getSelectedModelEntry() { return selectedModelEntry; }
+    public static void setSelectedModelEntry(ModelEntry e) { selectedModelEntry = e; }
+    public static JComboBox<String> getEffortCombo() { return effortCombo; }
+    public static JTextArea getChatInput() { return chatInput; }
+    public static JPanel getOwlcatRootPanel() { return owlcatRootPanel; }
+    public static File getCurrentProjectRoot() { return currentProjectRoot; }
+    public static cache cacheManager() { return main_frame.cacheManager; }
+    public static Map<String, String> getModelAvailability() { return modelAvailability; }
+    public static final String STATUS_UNTESTED = "UNTESTED";
+    public static String modelKey(ModelEntry m) { return m.providerId + "::" + m.modelId; }
+    public static List<ModelEntry> getCurrentProviderModels() { return currentProviderModels; }
+
+    // ===================== Delegate Methods for Internal Use =====================
+
+    public static void testSelectedModel() { owlcat_dialogs.testSelectedModel(); }
+    public static void selectModel(ModelEntry e) { owlcat_dialogs.selectModel(e); }
+    public static void testModel(ModelEntry model) { owlcat_dialogs.testModel(model); }
+
+    // ===================== Settings entry points (three separate dialogs) =====================
+
+    /** Re-reads providers saved elsewhere, then rebuilds the pickers without a restart. */
+    public static void reloadProvidersAndModels() {
+        owlcat_provider_store.reload();
+        refreshProviderCombo();
+        refreshNavigation();
+        int usable = 0;
+        for (owlcat_provider_config c : owlcat_provider_store.all()) if (c.has_key()) usable++;
+        owlcat_logger.info("interface: providers reloaded (" + owlcat_provider_store.all().size() + " total, " + usable + " with key)");
+    }
+
+    public static void openAiApiSettings() {
+        owlcat_dialogs.showAiApiSettings(owlcatRootPanel, owlcat_interface::reloadProvidersAndModels);
+    }
+
+    public static void openMcpSkillsSettings() {
+        genesys.anvil_logic.agent.mcp_and_skills.mcp_skills_dialog.show(owlcatRootPanel);
+    }
+
+    public static void openWorkspaceSettings() {
+        owlcat_settings_dialog.show(owlcatRootPanel);
+    }
+
+    /** Small hub that only routes to the three settings dialogs. */
+    public static void openSettingsHub() {
+        owlcat_dialogs.showSettingsHub(owlcatRootPanel);
+    }
+
     private static DefaultListModel<String> chatListModel;
     private static JList<String> workspaceList;
     private static JList<String> chatList;
@@ -92,14 +176,14 @@ public final class owlcat_interface {
     private static JLabel workspaceLabel;
     private static JComboBox<String> modelProviderFilter;
     private static JComboBox<String> modelAvailabilityFilter;
-    private static final Map<String, String> modelAvailability = new java.util.concurrent.ConcurrentHashMap<>();
-    private static final String STATUS_UNTESTED = "UNTESTED";
-    private static String activeChatKey = "";
-    private static boolean rebuildingNavigation = false;
 
     public static JPanel build_panel() {
-        owlcat_logger.info("interface: build_panel start - modern workspace UI");
+        owlcat_logger.info("interface: building OwlCat workspace");
         owlcat_provider_store.load();
+        owlcat_logger.info("environment: " + genesys.memory.local_storage.get_environment_dir().getAbsolutePath()
+                + " | providers: " + owlcat_provider_store.all().size()
+                + " | mcp: " + genesys.anvil_logic.agent.mcp_and_skills.mcp_registry.all().size()
+                + " | skills: " + genesys.anvil_logic.agent.mcp_and_skills.skills_registry.all().size());
         boolean hasOpenRouter = false;
         for (owlcat_provider_config c : owlcat_provider_store.all()) if (c.base_url != null && c.base_url.contains("openrouter.ai")) hasOpenRouter = true;
         if (!hasOpenRouter) {
@@ -112,30 +196,38 @@ public final class owlcat_interface {
         JPanel root = new JPanel(new BorderLayout(0, 0));
         root.setOpaque(false);
         root.setBorder(new EmptyBorder(8, 8, 8, 8));
-        root.setBackground(BG_DARK);
+        root.setBackground(surfaceColor()); root.setOpaque(true);
 
         JPanel shell = createGlassPanel();
         shell.setLayout(new BorderLayout(0, 0));
         shell.setBorder(BorderFactory.createCompoundBorder(
-                BorderFactory.createLineBorder(GLASS_BORDER, 1, true),
+                BorderFactory.createLineBorder(glassBorder(), 1, true),
                 new EmptyBorder(10, 10, 10, 10)));
         shell.add(buildHeader(), BorderLayout.NORTH);
         shell.add(buildCenter(), BorderLayout.CENTER);
         shell.add(buildBottomArea(), BorderLayout.SOUTH);
         root.add(shell, BorderLayout.CENTER);
-        harnessRootPanel = root;
+        owlcatRootPanel = root;
 
         SwingUtilities.invokeLater(() -> {
             loadWorkspaces();
-            refreshProvidersList();
             refreshProviderCombo();
             loadProjectFromCache();
             if (currentProjectRoot != null) bindSession();
             refreshNavigation();
             updateUsageLabel();
         });
+        // Any provider change (added key, verify, delete) rebuilds the pickers at once -
+        // no application restart is ever needed to use a freshly saved key.
+        if (!providerListenerRegistered) {
+            owlcat_provider_store.addListener(PROVIDER_LISTENER);
+            providerListenerRegistered = true;
+        }
         return root;
     }
+
+    private static boolean providerListenerRegistered = false;
+    private static final Runnable PROVIDER_LISTENER = () -> SwingUtilities.invokeLater(owlcat_interface::refreshProviderCombo);
 
     /** Application chrome: compact identity, active workspace and understated usage telemetry. */
     private static JPanel buildHeader() {
@@ -169,15 +261,19 @@ public final class owlcat_interface {
         usageLabel.setFont(new Font("Segoe UI", Font.PLAIN, 10));
         usageLabel.setForeground(app_theme.muted());
         usageLabel.setToolTipText("Token counts are estimates unless the provider returns usage metadata.");
-        JButton settings = styledButton("Settings", "Provider, model, workspace, MCP, skill, memory and permission settings");
+        JButton settings = styledButton("Settings", "Open OwlCat settings");
         settings.setPreferredSize(new Dimension(94, 30));
-        settings.addActionListener(e -> showOwlCatSettings());
+        settings.addActionListener(e -> openSettingsHub());
         JButton detach = styledButton("Detach", "Open OwlCat in a separate window");
         detach.setPreferredSize(new Dimension(76, 30));
         detachBtn = detach;
         detach.addActionListener(e -> toggleDetach());
+        JButton copyTranscript = styledButton("Copy Chat", "Copy full conversation transcript to clipboard");
+        copyTranscript.setPreferredSize(new Dimension(94, 30));
+        copyTranscript.addActionListener(e -> copyFullTranscript());
         right.add(stateChip);
         right.add(usageLabel);
+        right.add(copyTranscript);
         right.add(settings);
         right.add(detach);
         header.add(right, BorderLayout.EAST);
@@ -284,15 +380,15 @@ public final class owlcat_interface {
 
         JPanel sideActions = new JPanel(new GridLayout(3, 1, 0, 6));
         sideActions.setOpaque(false);
-        JButton manageWorkspace = styledButton("Manage workspace", "Change path or remove this workspace from the list");
-        manageWorkspace.addActionListener(e -> manageWorkspace());
-        JButton integrations = styledButton("MCPs and Skills", "Inspect MCP and skill integration settings");
-        integrations.addActionListener(e -> showIntegrationSettings());
-        JButton memory = styledButton("Project memory", "View or edit workspace memory");
-        memory.addActionListener(e -> showMemoryDialog());
-        sideActions.add(manageWorkspace);
-        sideActions.add(integrations);
-        sideActions.add(memory);
+        JButton integrate = styledButton("MCPs & Skills", "Install MCP servers and agent skills");
+        integrate.addActionListener(e -> openMcpSkillsSettings());
+        JButton permissions = styledButton("Memory & access", "Workspaces, memory file and outside-project permissions");
+        permissions.addActionListener(e -> openWorkspaceSettings());
+        JButton allSettings = styledButton("All settings", "Open the OwlCat settings hub");
+        allSettings.addActionListener(e -> openSettingsHub());
+        sideActions.add(integrate);
+        sideActions.add(permissions);
+        sideActions.add(allSettings);
 
         JPanel sideBody = new JPanel(new BorderLayout(0, 10));
         sideBody.setOpaque(false);
@@ -335,13 +431,31 @@ public final class owlcat_interface {
         chatScroll.getViewport().setOpaque(false);
         chatScroll.getVerticalScrollBar().setUnitIncrement(20);
         chatScroll.setHorizontalScrollBarPolicy(ScrollPaneConstants.HORIZONTAL_SCROLLBAR_NEVER);
-        chatScroll.getViewport().addComponentListener(new ComponentAdapter() {
+
+        // Use JLayeredPane for chat area with thinking overlay on top (no layout manager)
+        JLayeredPane chatLayeredPane = new JLayeredPane();
+        chatLayeredPane.setOpaque(false);
+        chatLayeredPane.add(chatScroll, JLayeredPane.DEFAULT_LAYER);
+        chatLayer = chatLayeredPane;
+
+        thinkingOverlay = new owlcat_animations.ThinkingOverlay(chatScroll);
+        chatLayeredPane.add(thinkingOverlay, JLayeredPane.PALETTE_LAYER);
+
+        // Layout components manually when resized
+        chatLayeredPane.addComponentListener(new ComponentAdapter() {
             @Override public void componentResized(ComponentEvent e) {
                 chatContainer.revalidate();
                 chatContainer.repaint();
+                if (chatScroll != null) {
+                    chatScroll.setBounds(0, 0, chatLayeredPane.getWidth(), chatLayeredPane.getHeight());
+                }
+                if (thinkingOverlay != null) {
+                    thinkingOverlay.setBounds(0, 0, chatLayeredPane.getWidth(), chatLayeredPane.getHeight());
+                }
             }
         });
-        conversation.add(chatScroll, BorderLayout.CENTER);
+
+        conversation.add(chatLayeredPane, BorderLayout.CENTER);
         emptyStatePanel = createEmptyStatePanel();
         chatContainer.add(emptyStatePanel);
         chatContainer.add(Box.createVerticalGlue());
@@ -378,7 +492,7 @@ public final class owlcat_interface {
         providerCombo.addActionListener(e -> onProviderChanged());
         modelPickButton = styledButton("Choose model", "Search and select a model across providers");
         modelPickButton.setPreferredSize(new Dimension(250, 32));
-        modelPickButton.addActionListener(e -> showModelSearchPopup(modelPickButton));
+        modelPickButton.addActionListener(e -> owlcat_dialogs.showModelSearchPopup(modelPickButton));
         effortCombo = new JComboBox<>(new String[]{"default", "minimal", "low", "medium", "high"});
         effortCombo.setSelectedItem("medium");
         effortCombo.setFont(new Font("Segoe UI", Font.PLAIN, 11));
@@ -395,6 +509,9 @@ public final class owlcat_interface {
         JButton refresh = styledButton("Refresh", "Refresh models from selected provider");
         refresh.setPreferredSize(new Dimension(78, 32));
         refresh.addActionListener(e -> refreshCurrentProviderModels());
+        JButton apiKeys = styledButton("API keys", "Open the AI API settings to add or edit provider keys");
+        apiKeys.setPreferredSize(new Dimension(96, 32));
+        apiKeys.addActionListener(e -> openAiApiSettings());
         JLabel reasoningLabel = new JLabel("Reasoning");
         reasoningLabel.setFont(new Font("Segoe UI", Font.PLAIN, 10));
         reasoningLabel.setForeground(app_theme.muted());
@@ -404,6 +521,7 @@ public final class owlcat_interface {
         modelBar.add(effortCombo);
         modelBar.add(testModel);
         modelBar.add(refresh);
+        modelBar.add(apiKeys);
         dock.add(modelBar, BorderLayout.NORTH);
         dock.add(buildInputRow(), BorderLayout.CENTER);
         return dock;
@@ -418,12 +536,12 @@ public final class owlcat_interface {
         chatInput = new JTextArea(1, 50);
         chatInput.setFont(new Font("Segoe UI", Font.PLAIN, 13));
         chatInput.setForeground(app_theme.text());
-        chatInput.setBackground(new Color(18, 20, 30));
+        chatInput.setBackground(app_theme.glassPanelBg());
         chatInput.setCaretColor(app_theme.accent());
         chatInput.setLineWrap(true);
         chatInput.setWrapStyleWord(true);
         chatInput.putClientProperty(FlatClientProperties.PLACEHOLDER_TEXT, "Message OwlCat. Type / for commands. Shift+Enter for a new line.");
-        chatInput.putClientProperty(FlatClientProperties.STYLE, "background: #12141E");
+        chatInput.putClientProperty(FlatClientProperties.STYLE, "background: " + toHex(app_theme.glassPanelBg()));
         chatInput.setBorder(BorderFactory.createCompoundBorder(
                 BorderFactory.createLineBorder(app_theme.withAlpha(app_theme.accent(), 75), 1, true),
                 new EmptyBorder(8, 14, 8, 14)));
@@ -436,7 +554,7 @@ public final class owlcat_interface {
             @Override public void keyTyped(KeyEvent e) {
                 char c = e.getKeyChar();
                 if (c == '/' && chatInput.getText().trim().isEmpty()) {
-                    showSlashCommandPopup();
+                    owlcat_dialogs.showSlashCommandPopup(chatInput);
                 }
             }
         });
@@ -475,7 +593,7 @@ public final class owlcat_interface {
 
         JPanel footer = new JPanel(new BorderLayout(12, 0));
         footer.setOpaque(false);
-        JLabel hint = new JLabel("/init    /new    /clear    /help    /model    /settings    /workspace    /mcp    /skills");
+        JLabel hint = new JLabel("/init    /new    /clear    /help    /model    /settings    /api    /workspace    /mcp    /skills");
         hint.setFont(new Font("Segoe UI", Font.PLAIN, 10));
         hint.setForeground(app_theme.muted());
         footer.add(hint, BorderLayout.WEST);
@@ -498,7 +616,7 @@ public final class owlcat_interface {
         JLabel eyebrow = new JLabel("OWLCAT AGENT");
         eyebrow.setAlignmentX(Component.CENTER_ALIGNMENT);
         eyebrow.setFont(new Font("Segoe UI", Font.BOLD, 10));
-        eyebrow.setForeground(ACCENT);
+        eyebrow.setForeground(app_theme.brand());
         JLabel heading = new JLabel("What are we working on?");
         heading.setAlignmentX(Component.CENTER_ALIGNMENT);
         heading.setFont(new Font("Segoe UI", Font.BOLD, 23));
@@ -550,16 +668,63 @@ public final class owlcat_interface {
     // ---------------- Workspace, chat and slash-command actions ----------------
     private static void loadWorkspaces() {
         workspaces.clear();
-        String raw=UI_PREFS.get("workspaces", "");
-        for(String line:raw.split("\n")) { if(line.trim().isEmpty()) continue; File f=new File(line.trim()); if(f.isDirectory()) workspaces.add(f); }
-        for(File f:workspaces) workspaceTokenTotals.put(workspaceUsageKey(f), UI_PREFS.getLong(workspaceUsageKey(f),0L));
-        if(currentProjectRoot!=null && currentProjectRoot.isDirectory() && !containsWorkspace(currentProjectRoot)) workspaces.add(0,currentProjectRoot);
-        if(workspaces.isEmpty()) { String cached=cacheManager()!=null?cacheManager().read_from_cache(owlcat_constants.CACHE_OWLCAT_PROJECT):null; if(cached!=null && new File(cached).isDirectory()) workspaces.add(new File(cached)); }
+        String raw = null;
+        // Workspace list lives in the shared cache; preferences are only a legacy fallback.
+        if (cacheManager() != null) raw = cacheManager().read_from_cache(owlcat_constants.CACHE_OWLCAT_WORKSPACES);
+        if (raw == null || raw.trim().isEmpty()) raw = UI_PREFS.get("workspaces", "");
+        for (String line : raw.split("\n")) { if (line.trim().isEmpty()) continue; File f = new File(line.trim()); if (f.isDirectory()) workspaces.add(f); }
+        for (File f : workspaces) workspaceTokenTotals.put(workspaceUsageKey(f), UI_PREFS.getLong(workspaceUsageKey(f), 0L));
+        if (currentProjectRoot != null && currentProjectRoot.isDirectory() && !containsWorkspace(currentProjectRoot)) workspaces.add(0, currentProjectRoot);
+        if (workspaces.isEmpty()) { String cached = cacheManager() != null ? cacheManager().read_from_cache(owlcat_constants.CACHE_OWLCAT_PROJECT) : null; if (cached != null && new File(cached).isDirectory()) workspaces.add(new File(cached)); }
         persistWorkspaces(); refreshNavigation();
     }
-    private static boolean containsWorkspace(File f) { for(File x:workspaces) if(sameWorkspace(x,f)) return true; return false; }
-    private static boolean sameWorkspace(File a,File b) { try{return a.getCanonicalPath().equalsIgnoreCase(b.getCanonicalPath());}catch(Exception e){return a.getAbsolutePath().equalsIgnoreCase(b.getAbsolutePath());} }
-    private static void persistWorkspaces() { StringBuilder b=new StringBuilder(); for(File f:workspaces) b.append(f.getAbsolutePath()).append('\n'); UI_PREFS.put("workspaces",b.toString()); }
+    private static boolean containsWorkspace(File f) { for (File x : workspaces) if (sameWorkspace(x, f)) return true; return false; }
+    private static boolean sameWorkspace(File a, File b) { try { return a.getCanonicalPath().equalsIgnoreCase(b.getCanonicalPath()); } catch (Exception e) { return a.getAbsolutePath().equalsIgnoreCase(b.getAbsolutePath()); } }
+    private static void persistWorkspaces() {
+        StringBuilder b = new StringBuilder();
+        for (File f : workspaces) b.append(f.getAbsolutePath()).append('\n');
+        if (cacheManager() != null) cacheManager().write_to_cache(owlcat_constants.CACHE_OWLCAT_WORKSPACES, b.toString());
+        UI_PREFS.put("workspaces", b.toString());
+    }
+
+    // ---------------- Public workspace API (settings dialog + navigation) ----------------
+
+    public static java.util.List<File> getWorkspaces() { return new ArrayList<>(workspaces); }
+
+    public static boolean isActiveWorkspace(File f) { return currentProjectRoot != null && f != null && sameWorkspace(currentProjectRoot, f); }
+
+    public static void addWorkspaceFolder(File f) {
+        if (f == null || !f.isDirectory()) return;
+        if (!containsWorkspace(f)) workspaces.add(f);
+        persistWorkspaces();
+        activateWorkspace(f);
+    }
+
+    public static void activateWorkspace(File f) {
+        if (f == null || !f.isDirectory()) return;
+        if (isActiveWorkspace(f)) return;
+        projectField.setText(f.getAbsolutePath());
+        setProjectFromField();
+        refreshNavigation();
+    }
+
+    public static void removeWorkspaceFolder(File f) {
+        if (f == null) return;
+        workspaces.removeIf(x -> sameWorkspace(x, f));
+        persistWorkspaces();
+        if (isActiveWorkspace(f)) {
+            if (workspaces.isEmpty()) {
+                currentProjectRoot = null;
+                projectField.setText("");
+                setProjectFromField();
+            } else {
+                activateWorkspace(workspaces.get(0));
+            }
+        }
+        refreshNavigation();
+    }
+
+
     private static void refreshNavigation() {
         if(workspaceListModel==null)return; rebuildingNavigation=true;
         workspaceListModel.clear(); int selected=-1;
@@ -578,40 +743,88 @@ public final class owlcat_interface {
         updateUsageLabel();
     }
     private static void activateWorkspaceByName(String name) {
-        if(name==null)return; for(File f:workspaces) if(f.getName().equals(name)){ if(currentProjectRoot!=null&&sameWorkspace(currentProjectRoot,f))return; projectField.setText(f.getAbsolutePath()); setProjectFromField(); refreshNavigation(); return; }
+        if (name == null) return;
+        for (File f : workspaces) if (f.getName().equals(name)) { activateWorkspace(f); return; }
     }
     private static void addWorkspace() {
-        JFileChooser fc=new JFileChooser();fc.setFileSelectionMode(JFileChooser.DIRECTORIES_ONLY);fc.setDialogTitle("Add OwlCat workspace folder");
-        if(fc.showOpenDialog(harnessRootPanel)==JFileChooser.APPROVE_OPTION){File f=fc.getSelectedFile();if(!f.isDirectory())return;if(!containsWorkspace(f))workspaces.add(f);persistWorkspaces();projectField.setText(f.getAbsolutePath());setProjectFromField();refreshNavigation();}
+        JFileChooser fc = local_storage.chooser(String.valueOf(currentProjectRoot), JFileChooser.DIRECTORIES_ONLY, "Add OwlCat workspace folder");
+        if (fc.showOpenDialog(owlcatRootPanel) != JFileChooser.APPROVE_OPTION) return;
+        addWorkspaceFolder(fc.getSelectedFile());
+        refreshNavigation();
     }
-    private static void manageWorkspace() {
-        if(currentProjectRoot==null){addWorkspace();return;}
-        String[] options={"Change folder path","Add workspace","Remove from list","Cancel"};
-        int choice=JOptionPane.showOptionDialog(harnessRootPanel,"Active workspace: "+currentProjectRoot.getAbsolutePath(),"Manage workspace",JOptionPane.DEFAULT_OPTION,JOptionPane.PLAIN_MESSAGE,null,options,options[0]);
-        if(choice==0){JFileChooser fc=new JFileChooser(currentProjectRoot);fc.setFileSelectionMode(JFileChooser.DIRECTORIES_ONLY);if(fc.showOpenDialog(harnessRootPanel)==JFileChooser.APPROVE_OPTION){File f=fc.getSelectedFile();workspaces.removeIf(x->sameWorkspace(x,currentProjectRoot));if(!containsWorkspace(f))workspaces.add(f);persistWorkspaces();projectField.setText(f.getAbsolutePath());setProjectFromField();refreshNavigation();}}
-        else if(choice==1)addWorkspace();
-        else if(choice==2){int ok=JOptionPane.showConfirmDialog(harnessRootPanel,"Remove this workspace from OwlCat's list? The folder and its files will NOT be deleted.","Remove workspace",JOptionPane.YES_NO_OPTION);if(ok==JOptionPane.YES_OPTION){workspaces.removeIf(x->sameWorkspace(x,currentProjectRoot));persistWorkspaces();if(workspaces.isEmpty()){currentProjectRoot=null;clearChat();}else{projectField.setText(workspaces.get(0).getAbsolutePath());setProjectFromField();}refreshNavigation();}}
+    public static void manageWorkspace() {
+        if (currentProjectRoot == null) { addWorkspace(); return; }
+        String[] options = {"Change folder path", "Add workspace", "Remove from list", "Cancel"};
+        int choice = JOptionPane.showOptionDialog(owlcatRootPanel, "Active workspace: " + currentProjectRoot.getAbsolutePath(),
+                "Manage workspace", JOptionPane.DEFAULT_OPTION, JOptionPane.PLAIN_MESSAGE, null, options, options[0]);
+        if (choice == 0) {
+            JFileChooser fc = local_storage.chooser(currentProjectRoot.getAbsolutePath(), JFileChooser.DIRECTORIES_ONLY, "Change OwlCat workspace");
+            if (fc.showOpenDialog(owlcatRootPanel) == JFileChooser.APPROVE_OPTION) {
+                File chosen = fc.getSelectedFile();
+                workspaces.removeIf(x -> sameWorkspace(x, currentProjectRoot));
+                addWorkspaceFolder(chosen);
+                refreshNavigation();
+            }
+        } else if (choice == 1) addWorkspace();
+        else if (choice == 2) {
+            int ok = JOptionPane.showConfirmDialog(owlcatRootPanel,
+                    "Remove this workspace from OwlCat's list? The folder and its files will NOT be deleted.",
+                    "Remove workspace", JOptionPane.YES_NO_OPTION);
+            if (ok == JOptionPane.YES_OPTION) {
+                File active = currentProjectRoot;
+                removeWorkspaceFolder(active);
+                if (workspaces.isEmpty()) addSystemCard("No workspace", "Add a workspace folder from the left rail to start again.");
+            }
+        }
     }
     private static void createNewChat() {
-        if(currentProjectRoot==null||!currentProjectRoot.isDirectory()){JOptionPane.showMessageDialog(harnessRootPanel,"Select a workspace first.");return;}
-        currentSession=owlcat_session.create(currentProjectRoot);currentSession.setListener(createListener());currentSession.setPermissionAsker(ColdHandHarnessPanelPermissionAsker);
+        if(currentProjectRoot==null||!currentProjectRoot.isDirectory()){JOptionPane.showMessageDialog(owlcatRootPanel,"Select a workspace first.");return;}
+        // A new conversation takes over the run; the previous one is stopped first so only one chat streams.
+        if (currentSession != null && currentSession.isRunning()) {
+            owlcat_logger.warn("interface: cancelling the running chat before starting a new one");
+            currentSession.cancel();
+        }
+        currentSession=owlcat_session.create(currentProjectRoot);currentSession.setListener(createListener());currentSession.setPermissionAsker(owlcatPermissionAsker);
         activeChatKey=currentSession.id; String label="Chat "+(++chatCounter); registerChat(currentSession,label); clearChat(); addSystemCard("New conversation","Workspace: "+currentProjectRoot.getName()+"\nReady. Type a prompt or use / for commands.");
         refreshNavigation(); if(chatListModel!=null)chatList.setSelectedValue(label,true); updateUsageLabel();
+        owlcat_logger.info("interface: new chat \"" + label + "\" in " + currentProjectRoot.getName());
     }
     private static void registerChat(owlcat_session session, String label) {
         if(session==null)return;
         String existing=chatLabelsById.get(session.id);
         if(existing!=null)return;
-        chatSessionsByLabel.put(label,session); chatLabelsById.put(session.id,label);
+        // keep labels unique so two conversations cannot share one entry
+        String unique = label;
+        int n = 2;
+        while (chatSessionsByLabel.containsKey(unique) && chatSessionsByLabel.get(unique) != session) {
+            unique = label + " " + (n++);
+        }
+        chatSessionsByLabel.put(unique,session); chatLabelsById.put(session.id,unique);
         chatTokenTotals.putIfAbsent(session.id,0L);
+        // Keep the rail bounded: drop the oldest conversation once it grows past the cap.
+        while (chatSessionsByLabel.size() > 30) {
+            java.util.Iterator<Map.Entry<String, owlcat_session>> it = chatSessionsByLabel.entrySet().iterator();
+            if (!it.hasNext()) break;
+            Map.Entry<String, owlcat_session> oldest = it.next();
+            if (oldest.getValue() == session) break;
+            it.remove();
+            chatLabelsById.remove(oldest.getValue().id);
+            chatTokenTotals.remove(oldest.getValue().id);
+            owlcat_logger.debug("interface: dropped old chat \"" + oldest.getKey() + "\" from the rail");
+        }
     }
     private static void selectChatByName(String name) {
         if(name==null)return; owlcat_session target=chatSessionsByLabel.get(name); if(target==null||target==currentSession)return;
-        currentSession=target; activeChatKey=target.id; currentSession.setListener(createListener()); currentSession.setPermissionAsker(ColdHandHarnessPanelPermissionAsker);
-        flushStreamingTimer(); streamingCardOpen=false; lastStreamingWrapper=null; chatContainer.removeAll();
+        stopRunningChatForSwitch();
+        currentSession=target; activeChatKey=target.id; currentSession.setListener(createListener()); currentSession.setPermissionAsker(owlcatPermissionAsker);
+        flushStreamingTimer(); streamingCardOpen=false; lastStreamingWrapper=null; activeStreamEvent=null;
+        sendEpoch.incrementAndGet();
+        releasePromptGuard();
+        chatContainer.removeAll();
         for(owlcat_session.AgentEvent event:target.getHistory()) if(!(event.type==owlcat_session.AgentEvent.Type.ASSISTANT_TEXT&&event.streaming)) renderEvent(event,false);
         if(chatContainer.getComponentCount()==0)addSystemCard("Conversation restored",name);
         updateStateChip(target.getState()); updateUsageLabel(); scrollToBottom();
+        owlcat_logger.info("interface: switched to chat \"" + name + "\"");
     }
     private static void updateUsageLabel() {
         if(usageLabel==null)return;
@@ -629,11 +842,12 @@ public final class owlcat_interface {
         switch(command){
             case "/clear": clearChat(); addSystemCard("Conversation cleared","The visible transcript was cleared. Agent session memory remains available."); break;
             case "/new": createNewChat(); break;
-            case "/help": addSystemCard("Slash commands","/init | initialize this project\n/new | new conversation\n/clear | clear visible transcript\n/model | choose model\n/settings | OwlCat settings\n/workspace | manage workspace\n/mcp | MCP integrations\n/skills | agent skills"); break;
-            case "/model": showModelSearchPopup(modelPickButton); break;
-            case "/settings": showOwlCatSettings(); break;
-            case "/workspace": manageWorkspace(); break;
-            case "/mcp": case "/skills": showIntegrationSettings(); break;
+            case "/help": addSystemCard("Slash commands","/init | initialize this project\n/new | new conversation\n/clear | clear visible transcript\n/model | choose model\n/settings | OwlCat settings\n/api | AI API settings\n/workspace | memory, permissions and workspaces\n/mcp | MCP servers and skills\n/skills | MCP servers and skills"); break;
+            case "/model": owlcat_dialogs.showModelSearchPopup(modelPickButton); break;
+            case "/settings": openSettingsHub(); break;
+            case "/api": openAiApiSettings(); break;
+            case "/workspace": openWorkspaceSettings(); break;
+            case "/mcp": case "/skills": openMcpSkillsSettings(); break;
             case "/init":
                 String initPrompt="Initialize this code workspace for an AI coding agent. Inspect the repository structure, identify languages, build/test commands, important modules, conventions and safety constraints. Create or update an AGENTS.md (or project-appropriate agent instruction file) with concise, verified project guidance. Do not invent facts; inspect files first. Summarize what you discovered."+(arg.isEmpty()?"":"\nAdditional focus: "+arg);
                 chatInput.setText(initPrompt); sendPrompt(); break;
@@ -641,61 +855,14 @@ public final class owlcat_interface {
         }
     }
 
-    private static void showSlashCommandPopup() {
-        JPopupMenu popup = new JPopupMenu();
-        popup.setBorder(BorderFactory.createCompoundBorder(
-                BorderFactory.createLineBorder(app_theme.accentBorder(), 1),
-                new EmptyBorder(6, 6, 6, 6)));
-        String[][] cmds = {
-                {"/init",  "Initialize this project for AI coding"},
-                {"/new",   "Start a new conversation"},
-                {"/clear", "Clear the visible transcript"},
-                {"/help",  "Show all slash commands"},
-                {"/model", "Choose a model"},
-                {"/settings", "Open OwlCat settings"},
-                {"/workspace", "Manage workspace"},
-                {"/mcp",   "MCP integrations"},
-                {"/skills", "Agent skills"},
-        };
-        for (String[] c : cmds) {
-            JMenuItem item = new JMenuItem(c[0] + "    " + c[1]);
-            item.setFont(new Font("Segoe UI", Font.PLAIN, 12));
-            item.setForeground(app_theme.text());
-            item.setBackground(new Color(26, 28, 40));
-            item.setBorder(new EmptyBorder(4, 10, 4, 10));
-            item.setFocusPainted(false);
-            item.setOpaque(false);
-            final String cmd = c[0];
-            item.addActionListener(ev -> {
-                popup.setVisible(false);
-                chatInput.setText(cmd + " ");
-                chatInput.requestFocusInWindow();
-            });
-            popup.add(item);
-        }
-        popup.show(chatInput, 0, chatInput.getHeight());
-    }
-
-    private static void showOwlCatSettings() {
-        JDialog dlg=new JDialog(SwingUtilities.getWindowAncestor(harnessRootPanel),"OwlCat Settings",Dialog.ModalityType.MODELESS);dlg.setSize(820,600);dlg.setLocationRelativeTo(harnessRootPanel);dlg.setLayout(new BorderLayout());
-        JTabbedPane tabs=new JTabbedPane();
-        JPanel providerTab=new JPanel(new BorderLayout());JLabel providerHint=new JLabel("Provider credentials, model discovery and verification");providerHint.setBorder(new EmptyBorder(10,10,10,10));providerTab.add(providerHint,BorderLayout.NORTH);
-        JPanel providerButtons=new JPanel(new FlowLayout(FlowLayout.LEFT));JButton setup=new JButton("Manage providers");setup.addActionListener(e->{dlg.dispose();showProviderSetupDialog();});providerButtons.add(setup);JButton add=new JButton("Add provider");add.addActionListener(e->{dlg.dispose();showAddProviderDialog();});providerButtons.add(add);providerTab.add(providerButtons,BorderLayout.CENTER);
-        JPanel workspaceTab=new JPanel(new BorderLayout());workspaceTab.add(new JLabel("Workspace paths are managed from the left sidebar. Removing a workspace never deletes its files."),BorderLayout.NORTH);JButton manage=new JButton("Manage active workspace");manage.addActionListener(e->{dlg.dispose();manageWorkspace();});workspaceTab.add(manage,BorderLayout.CENTER);
-        JPanel integrations=new JPanel(new BorderLayout(8,8));integrations.setBorder(new EmptyBorder(12,12,12,12));integrations.add(new JLabel("MCP servers and skills"),BorderLayout.NORTH);JTextArea info=new JTextArea("OwlCat's current agent runtime exposes its built-in file and shell tools. The uploaded implementation does not include an MCP client/registry or a skills loader. This panel is the settings entry point; actual MCP/skill enablement requires those runtime integrations to be implemented and connected. No servers or skills are falsely marked as active.");info.setLineWrap(true);info.setWrapStyleWord(true);info.setEditable(false);info.setOpaque(false);integrations.add(info,BorderLayout.CENTER);
-        tabs.addTab("Providers & Models",providerTab);tabs.addTab("Workspaces",workspaceTab);tabs.addTab("MCPs & Skills",integrations);tabs.addTab("Memory",new JLabel("Use Project memory in the navigation rail."));tabs.addTab("Permissions",new JLabel("External file operations continue to use OwlCat's approval dialog."));
-        dlg.add(tabs,BorderLayout.CENTER);JButton close=new JButton("Close");close.addActionListener(e->dlg.dispose());JPanel south=new JPanel(new FlowLayout(FlowLayout.RIGHT));south.add(close);dlg.add(south,BorderLayout.SOUTH);dlg.setVisible(true);
-    }
-    private static void showIntegrationSettings(){showOwlCatSettings();}
-
     private static JPanel createGlassPanel() {
         return new JPanel() {
             @Override protected void paintComponent(Graphics g) {
                 Graphics2D g2 = (Graphics2D)g.create();
                 g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-                g2.setColor(GLASS_BG);
+                g2.setColor(glassBg());
                 g2.fillRoundRect(0,0,getWidth(),getHeight(),18,18);
-                g2.setColor(GLASS_BORDER);
+                g2.setColor(glassBorder());
                 g2.drawRoundRect(0,0,getWidth()-1,getHeight()-1,18,18);
                 g2.dispose();
                 super.paintComponent(g);
@@ -708,7 +875,7 @@ public final class owlcat_interface {
             @Override protected void paintComponent(Graphics g) {
                 Graphics2D g2 = (Graphics2D)g.create();
                 g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-                g2.setColor(CARD_BG);
+                g2.setColor(cardColor());
                 g2.fillRoundRect(0,0,getWidth(),getHeight(),14,14);
                 g2.setColor(app_theme.withAlpha(app_theme.accent(), 30));
                 g2.drawRoundRect(0,0,getWidth()-1,getHeight()-1,14,14);
@@ -731,10 +898,6 @@ public final class owlcat_interface {
         return b;
     }
 
-    private static cache cacheManager() {
-        return main_frame.cacheManager;
-    }
-
     private static void chooseProject() {
         JFileChooser fc = new JFileChooser();
         fc.setFileSelectionMode(JFileChooser.DIRECTORIES_ONLY);
@@ -747,7 +910,7 @@ public final class owlcat_interface {
             File def = new File(local_storage.get_default_path());
             if (def.exists()) fc.setCurrentDirectory(def);
         }
-        if (fc.showOpenDialog(projectField) == JFileChooser.APPROVE_OPTION) {
+        if (fc.showOpenDialog(owlcatRootPanel) == JFileChooser.APPROVE_OPTION) {
             projectField.setText(fc.getSelectedFile().getAbsolutePath());
             setProjectFromField();
         }
@@ -756,12 +919,13 @@ public final class owlcat_interface {
     private static void setProjectFromField() {
         String path = projectField.getText().trim();
         if (path.isEmpty()) {
+            stopRunningChatForSwitch();
             currentProjectRoot = null;
             currentSession = null; activeChatKey = "";
             if (cacheManager()!=null) cacheManager().write_to_cache(owlcat_constants.CACHE_OWLCAT_PROJECT, "");
             refreshNavigation(); updateUsageLabel();
             projectStatus.setText("No project set - select a folder to enable file operations");
-            projectStatus.setForeground(app_theme.WARN);
+            projectStatus.setForeground(app_theme.warn());
             owlcat_logger.warn("interface: project cleared");
             main_frame.appendToLog("OwlCat project cleared", "warning");
             return;
@@ -769,16 +933,17 @@ public final class owlcat_interface {
         File f = new File(path);
         if (!f.exists() || !f.isDirectory()) {
             projectStatus.setText("Invalid folder - not found or not a directory");
-            projectStatus.setForeground(app_theme.BAD);
+            projectStatus.setForeground(app_theme.bad());
             owlcat_logger.warn("interface: invalid project folder " + path);
             return;
         }
+        if (!isActiveWorkspace(f)) stopRunningChatForSwitch();
         currentProjectRoot = f;
         workspaceTokenTotals.put(workspaceUsageKey(f), UI_PREFS.getLong(workspaceUsageKey(f), 0L));
         if (!containsWorkspace(f)) { workspaces.add(f); persistWorkspaces(); }
         if (cacheManager()!=null) cacheManager().write_to_cache(owlcat_constants.CACHE_OWLCAT_PROJECT, f.getAbsolutePath());
         projectStatus.setText("Project: " + f.getAbsolutePath() + " (counting...)");
-        projectStatus.setForeground(app_theme.GOOD);
+        projectStatus.setForeground(app_theme.good());
         owlcat_logger.info("interface: project set " + f.getAbsolutePath());
         main_frame.appendToLog("OwlCat project set: " + f.getAbsolutePath(), "result");
         new Thread(() -> {
@@ -807,7 +972,7 @@ public final class owlcat_interface {
                 currentProjectRoot = f;
                 projectField.setText(cached);
                 projectStatus.setText("Project: " + f.getAbsolutePath() + " (counting...)");
-                projectStatus.setForeground(app_theme.GOOD);
+                projectStatus.setForeground(app_theme.good());
                 owlcat_logger.info("interface: restored project from cache " + f.getAbsolutePath());
                 new Thread(() -> {
                     int cnt = countFiles(f);
@@ -873,25 +1038,40 @@ public final class owlcat_interface {
             selectedModelEntry = null;
             return;
         }
-        if (cacheManager()!=null) cacheManager().write_to_cache(owlcat_constants.CACHE_OWLCAT_PROVIDER, sel.id);
+        if (cacheManager() != null) cacheManager().write_to_cache(owlcat_constants.CACHE_OWLCAT_PROVIDER, sel.id);
         List<String> models = sel.cached_models != null ? sel.cached_models : new ArrayList<>();
         currentProviderModels.clear();
         for (String m : models) currentProviderModels.add(new ModelEntry(sel.id, sel.label, sel.base_url, m));
         if (currentProviderModels.isEmpty()) {
-            modelPickButton.setText(sel.label + " - 0 models (Verify)");
+            String why = !sel.has_key() ? "no API key" : "0 models (Verify)";
+            modelPickButton.setText(sel.label + " - " + why);
             selectedModelEntry = null;
+            if (sel.has_key()) autoFetchModelsIfNeeded(sel);
             return;
         }
-        String cachedModel = cacheManager()!=null? cacheManager().read_from_cache(owlcat_constants.CACHE_OWLCAT_MODEL):null;
+        // Restore the exact provider+model pair first, then the plain model id.
+        String rememberedKey = cacheManager() != null ? cacheManager().read_from_cache(owlcat_constants.CACHE_OWLCAT_MODEL_KEY) : null;
+        String rememberedModel = cacheManager() != null ? cacheManager().read_from_cache(owlcat_constants.CACHE_OWLCAT_MODEL) : null;
         ModelEntry toSelect = null;
-        if (cachedModel != null) {
-            for (ModelEntry e : currentProviderModels) if (e.modelId.equals(cachedModel) && e.providerId.equals(sel.id)) { toSelect = e; break; }
+        if (rememberedKey != null) {
+            for (ModelEntry e : currentProviderModels) if (modelKey(e).equals(rememberedKey)) { toSelect = e; break; }
+        }
+        if (toSelect == null && rememberedModel != null) {
+            for (ModelEntry e : currentProviderModels) if (e.modelId.equals(rememberedModel)) { toSelect = e; break; }
         }
         if (toSelect == null) toSelect = currentProviderModels.get(0);
         selectedModelEntry = toSelect;
-        String availability=modelAvailability.getOrDefault(modelKey(toSelect),STATUS_UNTESTED);
-        modelPickButton.setText(("VERIFIED".equals(availability)?"[OK] ":"[ ] ")+toSelect.display());
-        if (cacheManager()!=null) cacheManager().write_to_cache(owlcat_constants.CACHE_OWLCAT_MODEL, toSelect.modelId);
+        rememberModel(toSelect);
+        String availability = modelAvailability.getOrDefault(modelKey(toSelect), STATUS_UNTESTED);
+        modelPickButton.setText(("VERIFIED".equals(availability) ? "[OK] " : "[ ] ") + toSelect.display());
+    }
+
+    /** Stores the chosen model in the shared cache (provider+model and plain id). */
+    static void rememberModel(ModelEntry e) {
+        if (e == null || cacheManager() == null) return;
+        cacheManager().write_to_cache(owlcat_constants.CACHE_OWLCAT_MODEL, e.modelId);
+        cacheManager().write_to_cache(owlcat_constants.CACHE_OWLCAT_MODEL_KEY, modelKey(e));
+        cacheManager().write_to_cache(owlcat_constants.CACHE_OWLCAT_PROVIDER, e.providerId);
     }
 
     private static void refreshCurrentProviderModels() {
@@ -908,416 +1088,44 @@ public final class owlcat_interface {
                 owlcat_provider_store.upsert(sel);
                 SwingUtilities.invokeLater(() -> {
                     onProviderChanged();
-                    refreshProvidersList();
                     main_frame.appendToLog("Refreshed " + sel.label + ": " + models.size() + " models", "result");
                 });
             } catch (Exception e) {
                 String msg = e.getMessage();
                 sel.last_error = msg;
                 owlcat_provider_store.upsert(sel);
-                SwingUtilities.invokeLater(() -> {
-                    refreshProvidersList();
-                    main_frame.appendToLog("Refresh failed ("+sel.label+"): "+msg, "error");
-                });
+                main_frame.appendToLog("Refresh failed (" + sel.label + "): " + msg, "error");
             }
         }).start();
     }
 
-    private static void showModelSearchPopup(Component invoker) {
-        JDialog dlg = new JDialog(SwingUtilities.getWindowAncestor(invoker), "Select a model", Dialog.ModalityType.MODELESS);
-        dlg.setSize(680, 520); dlg.setLocationRelativeTo(invoker); dlg.setLayout(new BorderLayout(8, 8));
-        JPanel top = new JPanel(new BorderLayout(8, 8)); top.setBorder(new EmptyBorder(10, 10, 0, 10));
-        JTextField search = new JTextField(); search.putClientProperty(FlatClientProperties.PLACEHOLDER_TEXT, "Search model or provider...");
-        top.add(search, BorderLayout.NORTH);
-        JPanel filters = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 0));
-        JComboBox<String> providerFilter = new JComboBox<>(); providerFilter.addItem("All providers");
-        for (owlcat_provider_config c : owlcat_provider_store.all()) providerFilter.addItem(c.label);
-        JComboBox<String> availabilityFilter = new JComboBox<>(new String[]{"Any availability", "Verified", "Untested", "Unavailable", "Payment required", "Quota exhausted", "Authentication failed"});
-        filters.add(new JLabel("Provider")); filters.add(providerFilter); filters.add(new JLabel("Availability")); filters.add(availabilityFilter);
-        top.add(filters, BorderLayout.SOUTH); dlg.add(top, BorderLayout.NORTH);
-
-        DefaultListModel<ModelEntry> listModel = new DefaultListModel<>();
-        JList<ModelEntry> list = new JList<>(listModel); list.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
-        list.setFont(new Font("Segoe UI", Font.PLAIN, 12));
-        list.setCellRenderer(new DefaultListCellRenderer() {
-            @Override public Component getListCellRendererComponent(JList<?> l, Object v, int idx, boolean sel, boolean focus) {
-                super.getListCellRendererComponent(l, v, idx, sel, focus);
-                if (v instanceof ModelEntry) {
-                    ModelEntry m=(ModelEntry)v; String status=modelAvailability.getOrDefault(modelKey(m), STATUS_UNTESTED);
-                    String icon = "[ ]";
-                    if ("VERIFIED".equals(status)) icon="[OK]";
-                    else if (status.startsWith("UNAVAILABLE") || status.contains("FAILED") || status.contains("REQUIRED") || status.contains("EXHAUSTED")) icon="[X]";
-                    setText(icon + "  " + m.modelId + "   |   " + m.providerLabel + "   |   " + status);
-                }
-                setBorder(new EmptyBorder(7, 9, 7, 9)); return this;
-            }
-        });
-        JScrollPane scroll = new JScrollPane(list); scroll.setBorder(BorderFactory.createEmptyBorder(0, 10, 0, 10)); dlg.add(scroll, BorderLayout.CENTER);
-        JPanel footer = new JPanel(new BorderLayout()); footer.setBorder(new EmptyBorder(0, 10, 10, 10));
-        JLabel legend = new JLabel("[OK] verified   [ ] not tested   [X] cannot currently send"); legend.setForeground(app_theme.muted()); legend.setFont(new Font("Segoe UI", Font.PLAIN, 10)); footer.add(legend, BorderLayout.WEST);
-        JPanel buttons = new JPanel(new FlowLayout(FlowLayout.RIGHT, 6, 0));
-        JButton test = styledButton("Test access", "Send a small test prompt to this exact model");
-        test.addActionListener(e -> { ModelEntry m=list.getSelectedValue(); if(m!=null) { dlg.setVisible(false); testModel(m); } });
-        JButton choose = styledButton("Use model", "Select this model for the next run");
-        choose.addActionListener(e -> { ModelEntry m=list.getSelectedValue(); if(m!=null){ selectModel(m); dlg.dispose(); } });
-        JButton close = styledButton("Close", "Close model picker"); close.addActionListener(e->dlg.dispose());
-        buttons.add(test); buttons.add(choose); buttons.add(close); footer.add(buttons, BorderLayout.EAST); dlg.add(footer, BorderLayout.SOUTH);
-
-        Runnable filter = () -> {
-            String q=search.getText().trim().toLowerCase(Locale.ROOT); String pf=String.valueOf(providerFilter.getSelectedItem()); String af=String.valueOf(availabilityFilter.getSelectedItem());
-            listModel.clear();
-            for(owlcat_provider_config c:owlcat_provider_store.all()) {
-                if(!"All providers".equals(pf) && !c.label.equals(pf)) continue;
-                if(c.cached_models==null) continue;
-                for(String id:c.cached_models) {
-                    ModelEntry m=new ModelEntry(c.id,c.label,c.base_url,id); String st=modelAvailability.getOrDefault(modelKey(m),STATUS_UNTESTED);
-                    if(!q.isEmpty() && !id.toLowerCase(Locale.ROOT).contains(q) && !c.label.toLowerCase(Locale.ROOT).contains(q)) continue;
-                    boolean ok = "Any availability".equals(af)
-                            || ("Verified".equals(af) && "VERIFIED".equals(st))
-                            || ("Untested".equals(af) && STATUS_UNTESTED.equals(st))
-                            || ("Unavailable".equals(af) && st.startsWith("UNAVAILABLE"))
-                            || ("Payment required".equals(af) && st.contains("REQUIRED"))
-                            || ("Quota exhausted".equals(af) && st.contains("EXHAUSTED"))
-                            || ("Authentication failed".equals(af) && st.contains("AUTH"));
-                    if(ok) listModel.addElement(m);
-                }
-            }
-            list.repaint();
-        };
-        javax.swing.event.DocumentListener dl=new javax.swing.event.DocumentListener(){public void insertUpdate(javax.swing.event.DocumentEvent e){filter.run();}public void removeUpdate(javax.swing.event.DocumentEvent e){filter.run();}public void changedUpdate(javax.swing.event.DocumentEvent e){filter.run();}};
-        search.getDocument().addDocumentListener(dl); providerFilter.addActionListener(e->filter.run()); availabilityFilter.addActionListener(e->filter.run());
-        list.addMouseListener(new MouseAdapter(){@Override public void mouseClicked(MouseEvent e){if(e.getClickCount()==2 && list.getSelectedValue()!=null){selectModel(list.getSelectedValue());dlg.dispose();}}});
-        filter.run(); dlg.setVisible(true); search.requestFocusInWindow();
-    }
-
-    private static String modelKey(ModelEntry m) { return m.providerId + "::" + m.modelId; }
-
-    private static void testSelectedModel() {
-        if(selectedModelEntry==null){showModelSearchPopup(modelPickButton);return;}
-        testModel(selectedModelEntry);
-    }
-
-    /** A real, tiny completion request; model-list presence alone is never treated as availability. */
-    private static void testModel(ModelEntry model) {
-        owlcat_provider_config provider=owlcat_provider_store.byId(model.providerId);
-        if(provider==null || !provider.has_key()) { modelAvailability.put(modelKey(model),"AUTHENTICATION FAILED"); JOptionPane.showMessageDialog(harnessRootPanel,"Provider has no API key. Configure it in OwlCat Settings.","Model test",JOptionPane.WARNING_MESSAGE); return; }
-        modelAvailability.put(modelKey(model),"TESTING");
-        main_frame.appendToLog("Testing model access: "+provider.label+" / "+model.modelId,"debug");
+    private static void autoFetchModelsIfNeeded(owlcat_provider_config sel) {
+        if (sel == null || !sel.has_key()) return;
+        if (sel.cached_models != null && !sel.cached_models.isEmpty()) return;
+        if (!autoFetchingProviders.add(sel.id)) return;
+        final String providerId = sel.id;
         new Thread(() -> {
-            String status="UNAVAILABLE: unknown error"; String detail="";
             try {
-                List<owlcat_api_connections.Msg> msgs=Collections.singletonList(new owlcat_api_connections.Msg("user","Reply with exactly: OK"));
-                AtomicBoolean cancel=new AtomicBoolean(false);
-                owlcat_api_connections.streamChat(provider,model.modelId,msgs,0.0,16,cancel,new owlcat_api_connections.StreamListener(){
-                    @Override public void onDelta(String delta) { }
-                    @Override public void onDone(String full) { }
-                });
-                status="VERIFIED"; detail="The model accepted a real test prompt.";
-            } catch(owlcat_api_connections.ApiException ex) {
-                int code=ex.httpCode; String raw=(ex.getMessage()+" "+ex.rawBody).toLowerCase(Locale.ROOT);
-                if(code==401 || code==403 || raw.contains("invalid api key") || raw.contains("unauthorized")) status="AUTHENTICATION FAILED";
-                else if(code==402 || raw.contains("payment") || raw.contains("credit") || raw.contains("billing")) status="PAYMENT REQUIRED";
-                else if(code==429 || raw.contains("quota") || raw.contains("rate limit") || raw.contains("insufficient_quota")) status="QUOTA EXHAUSTED";
-                else status="UNAVAILABLE (HTTP "+code+")";
-                detail=ex.getMessage();
-            } catch(Exception ex) { status="UNAVAILABLE"; detail=ex.getMessage(); }
-            final String result=status, message=detail==null?"":detail;
-            modelAvailability.put(modelKey(model),result);
-            SwingUtilities.invokeLater(() -> {
-                if(selectedModelEntry!=null && modelKey(selectedModelEntry).equals(modelKey(model))) modelPickButton.setText(("VERIFIED".equals(result)?"[OK] ":"[X] ")+model.display());
-                main_frame.appendToLog("Model test "+model.modelId+": "+result+(message.isEmpty()?"":" - "+message),"VERIFIED".equals(result)?"result":"warning");
-                JOptionPane.showMessageDialog(harnessRootPanel, result+ (message.isEmpty()?"":"\n"+message), "Model availability", "VERIFIED".equals(result)?JOptionPane.INFORMATION_MESSAGE:JOptionPane.WARNING_MESSAGE);
-            });
-        },"owlcat-model-test").start();
-    }
-
-    private static void selectModel(ModelEntry e) {
-        selectedModelEntry = e;
-        if (providerCombo != null) for (int i=0;i<providerCombo.getItemCount();i++) if (providerCombo.getItemAt(i).id.equals(e.providerId)) { providerCombo.setSelectedIndex(i); break; }
-        String availability=modelAvailability.getOrDefault(modelKey(e),STATUS_UNTESTED);
-        String icon="VERIFIED".equals(availability)?"[OK] ":(availability.equals(STATUS_UNTESTED)?"[ ] ":"[X] ");
-        modelPickButton.setText(icon+e.display());
-        if (cacheManager()!=null) cacheManager().write_to_cache(owlcat_constants.CACHE_OWLCAT_MODEL, e.modelId);
-        main_frame.appendToLog("Model selected: " + e.providerLabel + " / " + e.modelId, "debug");
-    }
-
-    private static void refreshProvidersList() {
-        if (providersListPanel==null) return;
-        providersListPanel.removeAll();
-        List<owlcat_provider_config> all = owlcat_provider_store.all();
-        if (all.isEmpty()) {
-            JLabel empty = new JLabel("<html><center>No providers yet.<br>Add OpenRouter, Groq, DeepSeek, etc.</center></html>");
-            empty.setFont(new Font("Consolas", Font.ITALIC, 11));
-            empty.setForeground(app_theme.muted());
-            empty.setHorizontalAlignment(SwingConstants.CENTER);
-            providersListPanel.add(empty);
-        } else {
-            for (owlcat_provider_config p : all) {
-                JPanel card = new JPanel(new BorderLayout(6,4));
-                card.setOpaque(false);
-                card.setBorder(BorderFactory.createCompoundBorder(
-                        BorderFactory.createLineBorder(app_theme.withAlpha(app_theme.accent(), 40),1,true),
-                        new EmptyBorder(6,8,6,8)
-                ));
-                card.setMaximumSize(new Dimension(Integer.MAX_VALUE, 78));
-
-                JPanel top = new JPanel(new BorderLayout());
-                top.setOpaque(false);
-                JLabel label = new JLabel(p.label + (p.is_enabled()?"":" (disabled)"));
-                label.setFont(new Font("Segoe UI", Font.BOLD, 11));
-                label.setForeground(p.is_enabled()? app_theme.text(): app_theme.muted());
-                top.add(label, BorderLayout.WEST);
-                JLabel cnt = new JLabel(p.cached_models.size()+" models | "+p.key_preview());
-                cnt.setFont(new Font("Consolas", Font.PLAIN, 10));
-                cnt.setForeground(app_theme.muted());
-                top.add(cnt, BorderLayout.EAST);
-                card.add(top, BorderLayout.NORTH);
-
-                JLabel url = new JLabel(p.base_url);
-                url.setFont(new Font("Consolas", Font.PLAIN, 10));
-                url.setForeground(app_theme.muted());
-                url.setToolTipText(p.base_url);
-                card.add(url, BorderLayout.CENTER);
-
-                JPanel btns = new JPanel(new FlowLayout(FlowLayout.LEFT,4,0));
-                btns.setOpaque(false);
-                JCheckBox en = new JCheckBox("Enabled", p.is_enabled());
-                en.setFont(new Font("Consolas", Font.PLAIN, 10));
-                en.setOpaque(false);
-                en.setForeground(app_theme.text());
-                en.addActionListener(ev->{ p.enabled=en.isSelected(); owlcat_provider_store.upsert(p); refreshProvidersList(); refreshProviderCombo(); });
-                btns.add(en);
-                JButton edit = new JButton("Edit");
-                styleMini(edit); edit.addActionListener(ev-> showEditProviderDialog(p));
-                btns.add(edit);
-                JButton test = new JButton("Verify");
-                styleMini(test); test.addActionListener(ev-> verifyProvider(p));
-                btns.add(test);
-                JButton del = new JButton("Del"); del.setForeground(app_theme.BAD);
-                del.addActionListener(ev->{ int c=JOptionPane.showConfirmDialog(providersListPanel,"Delete provider '"+p.label+"'?", "Delete", JOptionPane.YES_NO_OPTION); if(c==JOptionPane.YES_OPTION){ owlcat_provider_store.delete(p.id); refreshProvidersList(); refreshProviderCombo(); }});
-                btns.add(del);
-                if (p.last_error!=null) {
-                    JLabel err = new JLabel("err: "+p.last_error);
-                    err.setFont(new Font("Consolas", Font.PLAIN, 9));
-                    err.setForeground(app_theme.BAD);
-                    btns.add(err);
+                List<String> models = owlcat_api_connections.listModels(sel);
+                if (models != null && !models.isEmpty()) {
+                    sel.cached_models = models;
+                    sel.model_count = models.size();
+                    sel.last_verified_ms = System.currentTimeMillis();
+                    sel.last_error = null;
+                    owlcat_provider_store.upsert(sel);
+                    owlcat_logger.result("interface: auto-fetched " + models.size() + " models for " + sel.label);
+                    SwingUtilities.invokeLater(owlcat_interface::onProviderChanged);
                 }
-                card.add(btns, BorderLayout.SOUTH);
-                providersListPanel.add(card);
-                providersListPanel.add(Box.createVerticalStrut(6));
+            } catch (Exception ex) {
+                sel.last_error = ex.getMessage();
+                owlcat_provider_store.upsert(sel);
+                owlcat_logger.warn("interface: auto-fetch models failed for " + sel.label + ": " + ex.getMessage());
+            } finally {
+                autoFetchingProviders.remove(providerId);
             }
-        }
-        providersListPanel.revalidate();
-        providersListPanel.repaint();
+        }, "owlcat-model-autofetch").start();
     }
 
-    private static void styleMini(JButton b) {
-        b.setFont(new Font("Segoe UI", Font.PLAIN, 10));
-        b.setMargin(new Insets(2,6,2,6));
-        b.putClientProperty(FlatClientProperties.STYLE, "arc: 8; borderColor: $Component.accentColor");
-        b.setFocusPainted(false);
-    }
-
-    private static void showProviderSetupDialog() {
-        JDialog dlg = new JDialog(SwingUtilities.getWindowAncestor(projectField), "OwlCat Agent Setup", Dialog.ModalityType.APPLICATION_MODAL);
-        dlg.setSize(900, 620);
-        dlg.setLocationRelativeTo(projectField);
-        dlg.setLayout(new BorderLayout());
-
-        JPanel header = new JPanel(new BorderLayout());
-        header.setBorder(new EmptyBorder(12,16,12,16));
-        header.setBackground(app_theme.panelBg());
-        JLabel title = new JLabel("Agent Setup - Providers & Models");
-        title.setFont(new Font("Segoe UI", Font.BOLD, 16));
-        title.setForeground(app_theme.text());
-        header.add(title, BorderLayout.WEST);
-        JLabel hint = new JLabel("Add OpenRouter, Groq, DeepSeek, Ollama, Together, custom OpenAI-compatible");
-        hint.setFont(new Font("Consolas", Font.PLAIN, 11));
-        hint.setForeground(app_theme.muted());
-        header.add(hint, BorderLayout.SOUTH);
-        dlg.add(header, BorderLayout.NORTH);
-
-        JPanel list = new JPanel();
-        list.setLayout(new BoxLayout(list, BoxLayout.Y_AXIS));
-        list.setBorder(new EmptyBorder(8,8,8,8));
-        JScrollPane scroll = new JScrollPane(list);
-        scroll.getVerticalScrollBar().setUnitIncrement(12);
-        dlg.add(scroll, BorderLayout.CENTER);
-
-        final AtomicReference<Runnable> refreshRef = new AtomicReference<>();
-        Runnable refresh = () -> {
-            list.removeAll();
-            for (owlcat_provider_config p : owlcat_provider_store.all()) {
-                JPanel row = new JPanel(new BorderLayout(8,8));
-                row.setBorder(BorderFactory.createCompoundBorder(
-                        BorderFactory.createLineBorder(app_theme.withAlpha(app_theme.accent(), 30),1,true),
-                        new EmptyBorder(8,10,8,10)
-                ));
-                row.setMaximumSize(new Dimension(Integer.MAX_VALUE, 90));
-                JPanel info = new JPanel(new GridLayout(2,1));
-                info.setOpaque(false);
-                JLabel l1 = new JLabel(p.label + "  [" + p.base_url + "]  " + p.cached_models.size() + " models");
-                l1.setFont(new Font("Segoe UI", Font.BOLD, 11));
-                info.add(l1);
-                JLabel l2 = new JLabel("key: " + p.key_preview() + (p.is_enabled()?"":" - DISABLED") + (p.last_error!=null?" - "+p.last_error:""));
-                l2.setFont(new Font("Consolas", Font.PLAIN, 10));
-                l2.setForeground(app_theme.muted());
-                info.add(l2);
-                row.add(info, BorderLayout.CENTER);
-
-                JPanel btns = new JPanel(new FlowLayout(FlowLayout.RIGHT,6,0));
-                btns.setOpaque(false);
-
-                JButton eBtn = new JButton("Edit");
-                eBtn.addActionListener(ev->{ showEditProviderDialog(p); dlg.dispose(); showProviderSetupDialog(); });
-                btns.add(eBtn);
-
-                JButton vBtn = new JButton("Verify");
-                vBtn.addActionListener(ev->{ new Thread(()->
-                        verifyProvider(p)).start(); }); btns.add(vBtn);
-
-                JButton dBtn = new JButton("Delete"); dBtn.addActionListener(ev->{
-                    owlcat_provider_store.delete(p.id);
-                    Runnable r = refreshRef.get();
-                    if (r != null) r.run();
-                    refreshProviderCombo();
-                    refreshProvidersList();
-                });
-                btns.add(dBtn);
-
-                row.add(btns, BorderLayout.EAST);
-                list.add(row);
-                list.add(Box.createVerticalStrut(6));
-            }
-            list.revalidate(); list.repaint();
-        };
-        refreshRef.set(refresh);
-        refresh.run();
-
-        JPanel footer = new JPanel(new FlowLayout(FlowLayout.RIGHT,8,8));
-        JButton add = new JButton("+ Add Provider");
-        add.setFont(new Font("Segoe UI", Font.BOLD, 11));
-        add.putClientProperty(FlatClientProperties.STYLE, "background: $Component.accentColor; foreground: #FFFFFF");
-        add.addActionListener(e->{ showAddProviderDialog(); refresh.run(); refreshProviderCombo(); refreshProvidersList(); });
-        footer.add(add);
-        JButton imp = new JButton("Import JSON");
-        imp.addActionListener(e->{ importProviders(); refresh.run(); refreshProviderCombo(); refreshProvidersList(); });
-        footer.add(imp);
-        JButton close = new JButton("Close"); close.addActionListener(e-> dlg.dispose()); footer.add(close);
-        dlg.add(footer, BorderLayout.SOUTH);
-
-        dlg.setVisible(true);
-    }
-
-    private static void showAddProviderDialog() {
-        String[] presets = {"OpenRouter","Groq","DeepSeek","Gemini","Together AI","Ollama (local)","Custom"};
-        String choice = (String) JOptionPane.showInputDialog(projectField, "Choose preset", "Add Provider", JOptionPane.QUESTION_MESSAGE, null, presets, presets[0]);
-        if (choice==null) return;
-        owlcat_provider_config c;
-        switch(choice){
-            case "OpenRouter": c=owlcat_provider_store.presetOpenRouter(); break;
-            case "Groq": c=owlcat_provider_store.presetGroq(); break;
-            case "DeepSeek": c=owlcat_provider_store.presetDeepSeek(); break;
-            case "Gemini": c=owlcat_provider_store.presetGemini(); break;
-            case "Together AI": c=owlcat_provider_config.preset("Together AI","https://api.together.xyz/v1"); break;
-            case "Ollama (local)": c=owlcat_provider_store.presetOllama(); break;
-            default: c=owlcat_provider_config.preset("Custom OpenAI-compatible",""); break;
-        }
-        showEditProviderDialog(c);
-    }
-
-    private static void showEditProviderDialog(owlcat_provider_config p) {
-        JPanel form = new JPanel(new GridBagLayout());
-        GridBagConstraints gbc=new GridBagConstraints(); gbc.insets=new Insets(6,6,6,6); gbc.fill=GridBagConstraints.HORIZONTAL;
-        gbc.gridx=0; gbc.gridy=0; gbc.weightx=0; form.add(new JLabel("Label:"), gbc);
-        JTextField labelF=new JTextField(p.label, 30); gbc.gridx=1; gbc.weightx=1.0; form.add(labelF, gbc);
-        gbc.gridx=0; gbc.gridy=1; gbc.weightx=0; form.add(new JLabel("Base URL:"), gbc);
-        JTextField urlF=new JTextField(p.base_url, 30); gbc.gridx=1; gbc.weightx=1.0; form.add(urlF, gbc);
-        gbc.gridx=0; gbc.gridy=2; gbc.weightx=0; form.add(new JLabel("API Key:"), gbc);
-        JPasswordField keyF=new JPasswordField(p.get_api_key(), 30); gbc.gridx=1; gbc.weightx=1.0; form.add(keyF, gbc);
-        gbc.gridx=0; gbc.gridy=3; gbc.gridwidth=2; JCheckBox en=new JCheckBox("Enabled", p.is_enabled()); form.add(en, gbc);
-
-        int res = JOptionPane.showConfirmDialog(projectField, form, (p.id==null?"Add":"Edit")+" Provider", JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE);
-        if (res==JOptionPane.OK_OPTION) {
-            p.label=labelF.getText().trim();
-            p.base_url=urlF.getText().trim().replaceAll("/+$","");
-            String key=new String(keyF.getPassword()).trim();
-            if (!key.isEmpty()) p.set_api_key(key);
-            p.enabled=en.isSelected();
-            p.normalize();
-            owlcat_provider_store.upsert(p);
-            refreshProviderCombo();
-            refreshProvidersList();
-            main_frame.appendToLog("Provider saved: "+p.label+" -> "+p.base_url, "result");
-            new Thread(()-> verifyProvider(p)).start();
-        }
-    }
-
-    private static void verifyProvider(owlcat_provider_config p) {
-        p.testing=true; p.last_error=null;
-        SwingUtilities.invokeLater(()-> refreshProvidersList());
-        main_frame.appendToLog("Verifying provider: "+p.label+" ("+p.base_url+")", "debug");
-        try {
-            List<String> models = owlcat_api_connections.listModels(p);
-            p.cached_models = models;
-            p.model_count = models.size();
-            p.last_verified_ms = System.currentTimeMillis();
-            p.last_error = null;
-            p.testing=false;
-            owlcat_provider_store.upsert(p);
-            SwingUtilities.invokeLater(()-> { refreshProvidersList(); refreshProviderCombo(); });
-            main_frame.appendToLog("Provider verified: "+p.label+" - "+models.size()+" models", "result");
-            if (models.isEmpty()) main_frame.appendToLog("Provider "+p.label+" returned 0 models - check base URL", "warning");
-        } catch (Exception e) {
-            p.testing=false;
-            p.last_error = e.getMessage();
-            main_frame.appendToLog("Provider verify failed ("+p.label+"): "+e.getMessage(), "error");
-            SwingUtilities.invokeLater(()-> refreshProvidersList());
-        }
-    }
-
-    private static void importProviders() {
-        JFileChooser fc= local_storage.chooser(projectField.getText(), JFileChooser.FILES_ONLY, "Import providers.json or opencode auth");
-        if(fc.showOpenDialog(projectField)==JFileChooser.APPROVE_OPTION){
-            try { String json = java.nio.file.Files.readString(fc.getSelectedFile().toPath()); String res = owlcat_provider_store.importJson(json); main_frame.appendToLog(res, "result"); refreshProviderCombo(); refreshProvidersList(); JOptionPane.showMessageDialog(projectField, res); } catch(Exception e){ main_frame.appendToLog("Import failed: "+e.getMessage(), "error"); }
-        }
-    }
-
-    private static void showMemoryDialog() {
-        if (currentProjectRoot==null || !currentProjectRoot.isDirectory()) { JOptionPane.showMessageDialog(projectField,"Set a project first"); return; }
-        owlcat_memory_manager mm=new owlcat_memory_manager(currentProjectRoot);
-        File mf = mm.memoryFile();
-        String content = mm.readPersistent();
-        JTextArea area=new JTextArea(content, 24, 80);
-        area.setFont(new Font("Consolas", Font.PLAIN, 11));
-        area.setCaretPosition(0);
-        JScrollPane sp=new JScrollPane(area);
-        sp.setBorder(BorderFactory.createTitledBorder(mf.getName() + " - " + mf.getAbsolutePath()));
-        int res=JOptionPane.showConfirmDialog(projectField, sp, mf.getName() + " - "+currentProjectRoot.getName(), JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE);
-        if(res==JOptionPane.OK_OPTION){ if(mm.writePersistent(area.getText())) { main_frame.appendToLog(mf.getName()+" saved to " + mf.getAbsolutePath(), "result"); owlcat_logger.info("interface: memory saved " + mf.getAbsolutePath()); } else main_frame.appendToLog("Failed to save memory", "error"); }
-    }
-    private static void showMemoryFilePicker() {
-        if (currentProjectRoot==null || !currentProjectRoot.isDirectory()) { JOptionPane.showMessageDialog(projectField,"Set a project first"); return; }
-        JFileChooser fc = new JFileChooser(currentProjectRoot);
-        fc.setDialogTitle("Choose memory .md file - saved for this project");
-        fc.setFileFilter(new javax.swing.filechooser.FileNameExtensionFilter("Markdown (.md)", "md"));
-        fc.setAcceptAllFileFilterUsed(false);
-        File cur = new owlcat_memory_manager(currentProjectRoot).memoryFile();
-        if (cur.isFile()) fc.setSelectedFile(cur);
-        if (fc.showOpenDialog(projectField) == JFileChooser.APPROVE_OPTION) {
-            File chosen = fc.getSelectedFile();
-            if (chosen != null) {
-                if (!chosen.getName().toLowerCase(java.util.Locale.ROOT).endsWith(".md")) chosen = new File(chosen.getAbsolutePath() + ".md");
-                owlcat_memory_manager.saveMemoryFile(currentProjectRoot, chosen);
-                if (!chosen.isFile()) {
-                    try { chosen.getParentFile().mkdirs(); java.nio.file.Files.writeString(chosen.toPath(), "# " + currentProjectRoot.getName() + " - Memory\n\n", java.nio.charset.StandardCharsets.UTF_8); } catch(Exception e){ owlcat_logger.warn("interface: create md failed " + e.getMessage()); }
-                }
-                main_frame.appendToLog("Memory file set to: " + chosen.getAbsolutePath(), "result");
-                owlcat_logger.info("interface: memory file picked " + chosen.getAbsolutePath());
-                JOptionPane.showMessageDialog(projectField, "Memory file now:\n" + chosen.getAbsolutePath(), "Memory file set", JOptionPane.INFORMATION_MESSAGE);
-            }
-        }
-    }
     private static void handleMemoryDiscovery(File root) {
         if (root == null) return;
         String key = root.getAbsolutePath();
@@ -1342,81 +1150,14 @@ public final class owlcat_interface {
         } catch (Exception e) { owlcat_logger.warn("interface: memory discovery failed " + e.getMessage()); }
     }
 
-    private static void toggleDetach() {
-        try {
-            if (!isDetached) {
-                if (harnessRootPanel == null || harnessRootPanel.getParent() == null) {
-                    JOptionPane.showMessageDialog(harnessRootPanel, "Panel not yet ready to detach", "Detach", JOptionPane.WARNING_MESSAGE);
-                    return;
-                }
-                harnessOriginalParent = harnessRootPanel.getParent();
-                harnessOriginalParent.remove(harnessRootPanel);
-                try { harnessOriginalParent.setVisible(false); } catch(Exception ignored){}
-                Container grand = harnessOriginalParent.getParent();
-                if (grand != null) { grand.revalidate(); grand.repaint(); }
-                harnessOriginalParent.revalidate(); harnessOriginalParent.repaint();
-                detachedFrame = new JFrame("OwlCat Harness - Detached");
-                detachedFrame.setDefaultCloseOperation(JFrame.DO_NOTHING_ON_CLOSE);
-                detachedFrame.addWindowListener(new WindowAdapter(){
-                    @Override public void windowClosing(WindowEvent e){ toggleDetach(); }
-                });
-                detachedFrame.setLayout(new BorderLayout());
-                detachedFrame.add(harnessRootPanel, BorderLayout.CENTER);
-                detachedFrame.setSize(1100, 800);
-                detachedFrame.setLocationRelativeTo(harnessRootPanel);
-                detachedFrame.setVisible(true);
-                isDetached = true;
-                if (detachBtn != null) { detachBtn.setText("Re-attach Window"); detachBtn.setToolTipText("Return panel to Application Box"); }
-                owlcat_logger.info("interface: detached to separate window");
-                main_frame.appendToLog("Harness detached to separate window", "info");
-            } else {
-                if (detachedFrame != null) {
-                    detachedFrame.remove(harnessRootPanel);
-                    detachedFrame.dispose();
-                    detachedFrame = null;
-                }
-                Container target = harnessOriginalParent;
-                if (target == null) {
-                    try { target = spawner.main_frame.topPanelContainer; } catch(Exception ex){ target = null; }
-                }
-                if (target != null) {
-                    try { target.setVisible(true); } catch(Exception ignored){}
-                    target.add(harnessRootPanel, BorderLayout.CENTER);
-                    target.revalidate(); target.repaint();
-                    Container grand2 = target.getParent();
-                    if (grand2 != null) { grand2.revalidate(); grand2.repaint(); }
-                }
-                isDetached = false;
-                if (detachBtn != null) { detachBtn.setText("Detach Window"); detachBtn.setToolTipText("Pop this panel into separate window"); }
-                owlcat_logger.info("interface: re-attached");
-                main_frame.appendToLog("Harness re-attached", "info");
-            }
-        } catch (Exception e) {
-            owlcat_logger.error("interface: toggleDetach failed", e);
-            JOptionPane.showMessageDialog(harnessRootPanel, "Detach failed: " + e.getMessage(), "Error", JOptionPane.ERROR_MESSAGE);
-        }
-    }
-
-    private static void clearChat() {
-        flushStreamingTimer();
-        chatContainer.removeAll();
-        if (emptyStatePanel != null) {
-            chatContainer.add(emptyStatePanel);
-            chatContainer.add(Box.createVerticalGlue());
-        }
-        streamingCardOpen = false;
-        lastStreamingWrapper = null;
-        pendingStreamBody = null;
-        chatContainer.revalidate(); chatContainer.repaint();
-        owlcat_logger.info("interface: chat cleared");
-        main_frame.appendToLog("Chat cleared", "debug");
-    }
-
     private static void bindSession() {
+        sendEpoch.incrementAndGet();
         streamingCardOpen = false;
         lastStreamingWrapper = null;
+        activeStreamEvent = null;
+        releasePromptGuard();
         if (currentProjectRoot==null) {
-            addSystemCard("No project set", "Choose a project folder above to start a harness session. Edits outside the project will ask for permission.");
+            addSystemCard("No project set", "Choose a project folder above to start an agent session. Edits outside the project will ask for permission.");
             return;
         }
         owlcat_session existing = owlcat_session.latestFor(currentProjectRoot);
@@ -1436,24 +1177,24 @@ public final class owlcat_interface {
             activeChatKey = currentSession.id;
             registerChat(currentSession,"Conversation");
             currentSession.setListener(createListener());
-            currentSession.setPermissionAsker(ColdHandHarnessPanelPermissionAsker);
+            currentSession.setPermissionAsker(owlcatPermissionAsker);
             owlcat_memory_manager mm = currentSession.getMemory();
             mm.ensurePersistent(currentProjectRoot.getName());
             addSystemCard("Agent ready", "Project: "+currentProjectRoot.getAbsolutePath()+"\nReady to help with smali, java, c++, rust and more. Pick a provider and model below.");
             updateStateChip(owlcat_session.State.IDLE);
         }
-        currentSession.setPermissionAsker(ColdHandHarnessPanelPermissionAsker);
+        currentSession.setPermissionAsker(owlcatPermissionAsker);
         if (workspaceTokenTotals.containsKey(workspaceUsageKey(currentProjectRoot)) == false) workspaceTokenTotals.put(workspaceUsageKey(currentProjectRoot), UI_PREFS.getLong(workspaceUsageKey(currentProjectRoot), 0L));
         refreshNavigation();
         updateUsageLabel();
     }
 
-    private static boolean showModernPermissionDialog(String absPath) {
+    private static boolean showModernPermissionDialog(String absPath, AtomicBoolean allowAlways) {
         final String pr = currentProjectRoot != null ? currentProjectRoot.getAbsolutePath() : "(no project set)";
-        Window owner = SwingUtilities.getWindowAncestor(projectField);
+        Window owner = SwingUtilities.getWindowAncestor(owlcatRootPanel);
         JDialog dlg = new JDialog(owner, owlcat_constants.PERMISSION_TITLE, Dialog.ModalityType.APPLICATION_MODAL);
         dlg.setDefaultCloseOperation(JDialog.DISPOSE_ON_CLOSE);
-        dlg.setSize(560, 380);
+        dlg.setSize(560, 420);
         dlg.setLocationRelativeTo(owner);
         dlg.setLayout(new BorderLayout());
 
@@ -1478,7 +1219,7 @@ public final class owlcat_interface {
         header.setOpaque(false);
         JLabel icon = new JLabel("[!]");
         icon.setFont(new Font("Consolas", Font.BOLD, 24));
-        icon.setForeground(app_theme.WARN);
+        icon.setForeground(app_theme.warn());
         header.add(icon, BorderLayout.WEST);
         JPanel titles = new JPanel(new GridLayout(2,1,0,2));
         titles.setOpaque(false);
@@ -1505,9 +1246,9 @@ public final class owlcat_interface {
         center.add(Box.createVerticalStrut(4));
         JTextArea pathArea = new JTextArea(absPath);
         pathArea.setFont(new Font("Consolas", Font.BOLD, 11));
-        pathArea.setForeground(new Color(255,220,120));
-        pathArea.setBackground(new Color(38,34,60));
-        pathArea.setCaretColor(Color.WHITE);
+        pathArea.setForeground(app_theme.text());
+        pathArea.setBackground(app_theme.glassPanelBg());
+        pathArea.setCaretColor(app_theme.accent());
         pathArea.setEditable(false);
         pathArea.setLineWrap(true);
         pathArea.setWrapStyleWord(true);
@@ -1546,7 +1287,7 @@ public final class owlcat_interface {
         hintCard.setAlignmentX(Component.LEFT_ALIGNMENT);
         JLabel infoIcon = new JLabel("INFO");
         infoIcon.setFont(new Font("Segoe UI", Font.BOLD, 16));
-        infoIcon.setForeground(app_theme.accent2());
+        infoIcon.setForeground(app_theme.brand2());
         hintCard.add(infoIcon, BorderLayout.WEST);
         JTextArea info = new JTextArea(owlcat_constants.PERMISSION_INFO);
         info.setFont(new Font("Segoe UI", Font.PLAIN, 11));
@@ -1558,6 +1299,15 @@ public final class owlcat_interface {
         info.setWrapStyleWord(true);
         hintCard.add(info, BorderLayout.CENTER);
         center.add(hintCard);
+
+        // Allow Always checkbox
+        JCheckBox alwaysBox = new JCheckBox("Allow always for this path");
+        alwaysBox.setFont(new Font("Segoe UI", Font.PLAIN, 11));
+        alwaysBox.setForeground(app_theme.text());
+        alwaysBox.setOpaque(false);
+        alwaysBox.setAlignmentX(Component.LEFT_ALIGNMENT);
+        alwaysBox.setBorder(new EmptyBorder(8,0,0,0));
+        center.add(alwaysBox);
 
         root.add(center, BorderLayout.CENTER);
 
@@ -1574,7 +1324,7 @@ public final class owlcat_interface {
         allow.setFont(new Font("Segoe UI", Font.BOLD, 12));
         allow.setPreferredSize(new Dimension(110,36));
         allow.putClientProperty(FlatClientProperties.STYLE, "background: $Component.accentColor; foreground: #FFFFFF; arc: 12");
-        allow.addActionListener(e->{ res.set(true); dlg.dispose(); });
+        allow.addActionListener(e->{ res.set(true); allowAlways.set(alwaysBox.isSelected()); dlg.dispose(); });
         btns.add(deny); btns.add(allow);
         root.add(btns, BorderLayout.SOUTH);
 
@@ -1584,12 +1334,26 @@ public final class owlcat_interface {
         return res.get();
     }
 
-    private static final owlcat_toolbox.PermissionAsker ColdHandHarnessPanelPermissionAsker = absPath -> {
+    // Permission memory lives in owlcat_permissions so it survives restarts.
+
+    private static final owlcat_toolbox.PermissionAsker owlcatPermissionAsker = absPath -> {
+        // Master switch off = outside-project work is trusted without a prompt.
+        if (!owlcat_permissions.askEnabled()) {
+            owlcat_logger.debug("interface: outside access auto-allowed (prompt disabled) for " + absPath);
+            return true;
+        }
+        // Check if already allowed always
+        if (owlcat_permissions.isAllowed(absPath)) {
+            owlcat_logger.debug("interface: permission ALLOWED (always) for: " + absPath);
+            return true;
+        }
+
         AtomicBoolean result = new AtomicBoolean(false);
         AtomicReference<Exception> errorRef = new AtomicReference<>();
+        final AtomicBoolean allowAlways = new AtomicBoolean(false);
         Runnable ask = () -> {
             try {
-                boolean v = showModernPermissionDialog(absPath);
+                boolean v = showModernPermissionDialog(absPath, allowAlways);
                 result.set(v);
             } catch (Exception e) { errorRef.set(e); }
         };
@@ -1604,6 +1368,10 @@ public final class owlcat_interface {
         String decision = result.get()? "ALLOWED":"DENIED";
         owlcat_logger.warn("interface: permission " + decision + " for outside path: " + absPath);
         main_frame.appendToLog("Permission "+decision+" for outside path: "+absPath, result.get()?"result":"warning");
+        if (result.get() && allowAlways.get()) {
+            owlcat_permissions.allow(absPath);
+            main_frame.appendToLog("Allow-always added: " + absPath, "info");
+        }
         return result.get();
     };
 
@@ -1615,14 +1383,159 @@ public final class owlcat_interface {
         }
     }
 
+    // ---------------- Transcript actions ----------------
+
+    /**
+     * Cancels a chat that is still streaming before the user switches away from it,
+     * so an abandoned run can never keep spending tokens in the background.
+     */
+    private static void stopRunningChatForSwitch() {
+        try {
+            if (currentSession != null && currentSession.isRunning()) {
+                owlcat_logger.warn("interface: cancelling the running chat before a workspace/chat switch");
+                currentSession.cancel();
+            }
+        } catch (Exception e) {
+            owlcat_logger.warn("interface: cancel-on-switch failed - " + e.getMessage());
+        }
+        promptInFlight.set(false);
+    }
+
+    /** Clears the visible transcript but keeps the agent session (and its model context). */
+    public static void clearChat() {
+        sendEpoch.incrementAndGet();
+        flushStreamingTimer();
+        streamingCardOpen = false;
+        lastStreamingWrapper = null;
+        activeStreamEvent = null;
+        finalizedStreams.clear();
+        if (chatContainer == null) return;
+        chatContainer.removeAll();
+        emptyStatePanel = createEmptyStatePanel();
+        chatContainer.add(emptyStatePanel);
+        chatContainer.add(Box.createVerticalGlue());
+        emptyStatePanel.setVisible(true);
+        chatContainer.revalidate();
+        chatContainer.repaint();
+        owlcat_logger.info("interface: transcript cleared");
+    }
+
+    /** Copies the whole conversation (user + assistant + tool events) as plain text. */
+    public static void copyFullTranscript() {
+        StringBuilder sb = new StringBuilder();
+        if (currentSession != null) {
+            for (owlcat_session.AgentEvent e : currentSession.getHistory()) {
+                if (e.body == null || e.body.trim().isEmpty()) continue;
+                String who = e.type == owlcat_session.AgentEvent.Type.USER_PROMPT ? "You"
+                        : e.type == owlcat_session.AgentEvent.Type.ASSISTANT_TEXT ? "OwlCat"
+                        : e.title == null ? e.type.name() : e.title;
+                sb.append(who).append(":\n").append(e.body.trim()).append("\n\n");
+            }
+        }
+        if (sb.length() == 0) {
+            main_frame.appendToLog("Nothing to copy - the transcript is empty", "warning");
+            return;
+        }
+        Toolkit.getDefaultToolkit().getSystemClipboard().setContents(new java.awt.datatransfer.StringSelection(sb.toString()), null);
+        main_frame.appendToLog("Conversation copied to clipboard (" + sb.length() + " chars)", "result");
+    }
+
+    /** Moves the OwlCat panel into its own window, and back again. */
+    public static void toggleDetach() {
+        if (owlcatRootPanel == null) return;
+        if (!isDetached) {
+            owlcatOriginalParent = owlcatRootPanel.getParent();
+            Container parent = owlcatOriginalParent;
+            if (parent != null) parent.remove(owlcatRootPanel);
+            detachedFrame = new JFrame("OwlCat - detached");
+            detachedFrame.setDefaultCloseOperation(JFrame.DO_NOTHING_ON_CLOSE);
+            detachedFrame.setContentPane(owlcatRootPanel);
+            detachedFrame.setSize(1200, 820);
+            detachedFrame.setLocationRelativeTo(main_frame.mainFrameInstance);
+            detachedFrame.addWindowListener(new WindowAdapter() {
+                @Override public void windowClosing(WindowEvent e) { toggleDetach(); }
+            });
+            detachedFrame.setVisible(true);
+            isDetached = true;
+            if (parent != null) { parent.revalidate(); parent.repaint(); }
+            if (detachBtn != null) detachBtn.setText("Attach");
+            owlcat_logger.info("interface: panel detached into its own window");
+        } else {
+            Container parent = owlcatOriginalParent;
+            if (detachedFrame != null) {
+                detachedFrame.setVisible(false);
+                detachedFrame.setContentPane(new JPanel());
+                detachedFrame.dispose();
+                detachedFrame = null;
+            }
+            if (parent != null) {
+                parent.add(owlcatRootPanel, BorderLayout.CENTER);
+                parent.revalidate();
+                parent.repaint();
+            }
+            isDetached = false;
+            if (detachBtn != null) detachBtn.setText("Detach");
+            owlcat_logger.info("interface: panel re-attached to the workspace");
+        }
+    }
+
+    // ---------------- Chat naming ----------------
+
+    /**
+     * Renames a fresh conversation after the topic of its first prompt so the
+     * recent-chats rail reads like a list of subjects instead of "Chat 1..n".
+     */
+    private static void autoNameChat(String prompt) {
+        if (prompt == null) return;
+        String current = chatLabelsById.get(activeChatKey);
+        if (current == null) return;
+        boolean generic = current.startsWith("Chat ") || "Conversation".equals(current) || "New chat".equals(current);
+        if (!generic) return;
+        String topic = topicFrom(prompt);
+        if (topic.isEmpty()) return;
+        if (chatSessionsByLabel.containsKey(topic)) return;
+        owlcat_session session = chatSessionsByLabel.remove(current);
+        if (session == null) return;
+        chatSessionsByLabel.put(topic, session);
+        chatLabelsById.put(session.id, topic);
+        refreshNavigation();
+        if (chatList != null) chatList.setSelectedValue(topic, true);
+        owlcat_logger.debug("interface: chat renamed to \"" + topic + "\"");
+    }
+
+    /** Short, human title derived from the first prompt. */
+    private static String topicFrom(String prompt) {
+        String t = prompt.replaceAll("```[\\s\\S]*?```", " ")
+                .replaceAll("\\s+", " ")
+                .trim();
+        if (t.isEmpty()) return "";
+        String lower = t.toLowerCase(Locale.ROOT);
+        String[] fillers = {"please ", "can you ", "could you ", "would you ", "help me ", "i want you to ",
+                "i need you to ", "i would like to ", "let us ", "let's ", "kindly "};
+        boolean changed = true;
+        while (changed) {
+            changed = false;
+            for (String f : fillers) {
+                if (lower.startsWith(f)) {
+                    t = t.substring(f.length()).trim();
+                    lower = t.toLowerCase(Locale.ROOT);
+                    changed = true;
+                }
+            }
+        }
+        if (t.length() > 46) t = t.substring(0, 46).trim() + "...";
+        if (t.isEmpty()) return "";
+        return Character.toUpperCase(t.charAt(0)) + t.substring(1);
+    }
+
     private static void addSystemCard(String title, String body) {
         removeEmptyState();
         JPanel wrapper = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
         wrapper.setOpaque(false);
         wrapper.setAlignmentX(Component.LEFT_ALIGNMENT);
         JPanel card = new JPanel(new BorderLayout(6,6));
-        card.setOpaque(false);
-        card.setBackground(new Color(20,24,40));
+        card.setOpaque(true);
+        card.setBackground(app_theme.glassCardBg());
         card.setBorder(BorderFactory.createCompoundBorder(
                 BorderFactory.createLineBorder(app_theme.withAlpha(app_theme.accent(), 60),1,true),
                 new EmptyBorder(10,14,10,14)
@@ -1673,72 +1586,164 @@ public final class owlcat_interface {
     }
 
     private static owlcat_session.EventListener createListener() {
+        final owlcat_session bound = currentSession;
+        final String boundId = bound == null ? null : bound.id;
         return new owlcat_session.EventListener() {
             @Override public void onEvent(owlcat_session.AgentEvent event) {
-                if (!event.streaming) owlcat_logger.debug("interface: onEvent " + event.type + " streaming=" + event.streaming + " title=" + event.title);
+                if (event == null) return;
+                // Only the chat currently on screen may paint into the transcript.
+                String owner = event.sessionId != null ? event.sessionId : boundId;
+                if (owner != null) {
+                    owlcat_session active = currentSession;
+                    if (active == null || !owner.equals(active.id)) {
+                        owlcat_logger.debug("interface: dropped event from inactive session " + owner.substring(0, Math.min(8, owner.length())));
+                        return;
+                    }
+                }
+                // The session reuses one event object for every streaming delta, so the
+                // fields are copied here and rendered from this snapshot.
+                final owlcat_session.AgentEvent.Type type = event.type;
+                final boolean streaming = event.streaming;
+                final String body = event.body == null ? "" : event.body;
+                final String title = event.title;
+                final long atMs = event.atMs;
+                final owlcat_session.AgentEvent identity = event;
+
                 SwingUtilities.invokeLater(() -> {
-                    if (event.type == owlcat_session.AgentEvent.Type.ASSISTANT_TEXT) {
-                        if (event.streaming) {
-                            if (streamingCardOpen && lastStreamingWrapper != null) {
-                                scheduleStreamingUpdate(event.body);
-                            } else {
-                                lastStreamingWrapper = renderEvent(event, true);
-                                streamingCardOpen = true;
-                                lastStreamUpdateMs = System.currentTimeMillis();
-                                pendingStreamBody = event.body;
-                                if (streamThrottleTimer == null) {
-                                    streamThrottleTimer = new Timer(40, e -> {
-                                        if (pendingStreamBody != null && lastStreamingWrapper != null && streamingCardOpen) {
-                                            updateStreamingCardBody(lastStreamingWrapper, pendingStreamBody);
-                                            lastStreamUpdateMs = System.currentTimeMillis();
-                                        }
-                                    });
-                                    streamThrottleTimer.setRepeats(true);
-                                    streamThrottleTimer.start();
-                                }
-                            }
-                        } else {
+                    boolean isAssistant = type == owlcat_session.AgentEvent.Type.ASSISTANT_TEXT;
+                    boolean blank = body.trim().isEmpty();
+
+                    if (isAssistant && streaming) {
+                        // A delta that arrives after its message was finalized is ignored.
+                        if (finalizedStreams.contains(identity)) return;
+                        if (blank) return; // nothing to show yet - never open an empty bubble
+                        if (streamingCardOpen && activeStreamEvent != null && activeStreamEvent != identity) {
+                            // A different message started while the previous card was open: close it.
                             flushStreamingTimer();
-                            if (streamingCardOpen && lastStreamingWrapper != null) {
-                                updateStreamingCardBody(lastStreamingWrapper, event.body);
-                                lastStreamingWrapper.putClientProperty("streaming", Boolean.FALSE);
-                                lastStreamingWrapper.revalidate();
-                                lastStreamingWrapper.repaint();
-                                streamingCardOpen = false;
-                                lastStreamingWrapper = null;
-                                scrollToBottom();
-                            } else {
-                                renderEvent(event, true);
+                            streamingCardOpen = false;
+                            lastStreamingWrapper = null;
+                            activeStreamEvent = null;
+                        }
+                        if (streamingCardOpen && lastStreamingWrapper != null) {
+                            scheduleStreamingUpdate(body);
+                        } else {
+                            owlcat_session.AgentEvent live = new owlcat_session.AgentEvent(type, title, body);
+                            live.streaming = true;
+                            live.atMs = atMs;
+                            lastStreamingWrapper = renderEvent(live, true);
+                            streamingCardOpen = lastStreamingWrapper != null;
+                            activeStreamEvent = identity;
+                            lastStreamUpdateMs = System.currentTimeMillis();
+                            pendingStreamBody = body;
+                            if (streamThrottleTimer == null) {
+                                streamThrottleTimer = new Timer(40, e -> {
+                                    if (pendingStreamBody != null && lastStreamingWrapper != null && streamingCardOpen) {
+                                        updateStreamingCardBody(lastStreamingWrapper, pendingStreamBody);
+                                        lastStreamUpdateMs = System.currentTimeMillis();
+                                    }
+                                });
+                                streamThrottleTimer.setRepeats(true);
+                                streamThrottleTimer.start();
+                            }
+                        }
+                    } else if (isAssistant) {
+                        // Final message. Once only, whatever order the queued runnables ran in.
+                        if (!finalizedStreams.add(identity)) return;
+                        if (finalizedStreams.size() > 400) {
+                            java.util.Iterator<owlcat_session.AgentEvent> it = finalizedStreams.iterator();
+                            if (it.hasNext()) { it.next(); it.remove(); }
+                        }
+                        flushStreamingTimer();
+                        boolean ownsCard = streamingCardOpen && lastStreamingWrapper != null
+                                && activeStreamEvent != null && activeStreamEvent == identity;
+                        if (blank) {
+                            if (ownsCard) {
+                                chatContainer.remove(lastStreamingWrapper);
+                                chatContainer.revalidate();
+                                chatContainer.repaint();
                             }
                             streamingCardOpen = false;
                             lastStreamingWrapper = null;
+                            activeStreamEvent = null;
+                            owlcat_logger.warn("interface: empty assistant response dropped from the transcript");
+                            return;
                         }
+                        if (ownsCard) {
+                            updateStreamingCardBody(lastStreamingWrapper, body);
+                            lastStreamingWrapper.putClientProperty("streaming", Boolean.FALSE);
+                            lastStreamingWrapper.revalidate();
+                            lastStreamingWrapper.repaint();
+                            streamingCardOpen = false;
+                            lastStreamingWrapper = null;
+                            activeStreamEvent = null;
+                            scrollToBottom();
+                        } else {
+                            owlcat_session.AgentEvent fin = new owlcat_session.AgentEvent(type, title, body);
+                            fin.streaming = false;
+                            fin.atMs = atMs;
+                            renderEvent(fin, true);
+                            streamingCardOpen = false;
+                            lastStreamingWrapper = null;
+                            activeStreamEvent = null;
+                        }
+                    } else if (type == owlcat_session.AgentEvent.Type.STATUS
+                            || type == owlcat_session.AgentEvent.Type.DONE) {
+                        // Progress chatter (step counters, "done") belongs in the console, not the chat.
+                        if (streamingCardOpen && streamThrottleTimer != null) flushStreamingTimer();
                     } else {
                         if (streamingCardOpen) {
                             flushStreamingTimer();
                             streamingCardOpen = false;
                             lastStreamingWrapper = null;
+                            activeStreamEvent = null;
                         }
-                        renderEvent(event, true);
+                        owlcat_session.AgentEvent copy = new owlcat_session.AgentEvent(type, title, body);
+                        copy.streaming = streaming;
+                        copy.atMs = atMs;
+                        renderEvent(copy, true);
                     }
-                    if (event.type==owlcat_session.AgentEvent.Type.ASSISTANT_TEXT && !event.streaming && event.body!=null) {
-                        long t=estimateTokens(event.body); if(!activeChatKey.isEmpty()) chatTokenTotals.put(activeChatKey,chatTokenTotals.getOrDefault(activeChatKey,0L)+t);
-                        if(currentProjectRoot!=null){String k=workspaceUsageKey(currentProjectRoot);long total=workspaceTokenTotals.getOrDefault(k,0L)+t;workspaceTokenTotals.put(k,total);UI_PREFS.putLong(k,total);}
+
+                    if (isAssistant && !streaming && !blank) {
+                        String providerLabel = currentSession == null ? "Unknown" : currentSession.getProviderLabel();
+                        String modelId = selectedModelEntry == null ? "Unknown" : selectedModelEntry.modelId;
+                        owlcat_logger.info("interface: response received from " + providerLabel + " :: " + modelId);
+                        long t = estimateTokens(body);
+                        if (!activeChatKey.isEmpty()) chatTokenTotals.put(activeChatKey, chatTokenTotals.getOrDefault(activeChatKey, 0L) + t);
+                        if (currentProjectRoot != null) {
+                            String k = workspaceUsageKey(currentProjectRoot);
+                            long total = workspaceTokenTotals.getOrDefault(k, 0L) + t;
+                            workspaceTokenTotals.put(k, total);
+                            UI_PREFS.putLong(k, total);
+                        }
                         updateUsageLabel();
                     }
-                    if (event.type==owlcat_session.AgentEvent.Type.DONE || event.type==owlcat_session.AgentEvent.Type.ERROR) {
+                    if (type == owlcat_session.AgentEvent.Type.DONE || type == owlcat_session.AgentEvent.Type.ERROR) {
                         flushStreamingTimer();
                         streamingCardOpen = false;
                         lastStreamingWrapper = null;
-                        owlcat_logger.info("interface: session done/error " + event.type);
-                        updateStateChip(owlcat_session.State.DONE);
+                        activeStreamEvent = null;
+                        updateStateChip(type == owlcat_session.AgentEvent.Type.DONE
+                                ? owlcat_session.State.DONE : owlcat_session.State.ERROR);
                         setBusy(false);
+                        releasePromptGuard();
                     }
                 });
             }
             @Override public void onStateChanged(owlcat_session.State newState) {
                 owlcat_logger.debug("interface: onStateChanged " + newState);
+                if (bound != null && currentSession != bound) return;
+                if (newState == owlcat_session.State.CANCELLED || newState == owlcat_session.State.DONE
+                        || newState == owlcat_session.State.ERROR || newState == owlcat_session.State.IDLE) {
+                    releasePromptGuard();
+                }
                 SwingUtilities.invokeLater(() -> updateStateChip(newState));
+                // Wire animation mood to agent state
+                if (thinkingOverlay != null && thinkingOverlay.isShowing()) {
+                    owlcat_animations.thinking_mood mood = owlcat_animations.thinking_mood.thinking;
+                    if (newState == owlcat_session.State.TOOL_EXEC) mood = owlcat_animations.thinking_mood.command;
+                    else if (newState == owlcat_session.State.DONE) mood = owlcat_animations.thinking_mood.finishing;
+                    thinkingOverlay.set_mood(mood);
+                }
             }
         };
     }
@@ -1801,10 +1806,10 @@ public final class owlcat_interface {
         String text; Color col;
         boolean running=false;
         switch(st){
-            case THINKING: case WAITING_MODEL: text="THINKING"; col=app_theme.WARN; running=true; break;
-            case TOOL_EXEC: text="EDITING"; col=app_theme.BAD; running=true; break;
-            case DONE: text="DONE"; col=app_theme.GOOD; break;
-            case ERROR: text="ERROR"; col=app_theme.BAD; break;
+            case THINKING: case WAITING_MODEL: text="THINKING"; col=app_theme.warn(); running=true; break;
+            case TOOL_EXEC: text="EDITING"; col=app_theme.bad(); running=true; break;
+            case DONE: text="DONE"; col=app_theme.good(); break;
+            case ERROR: text="ERROR"; col=app_theme.bad(); break;
             case CANCELLED: text="STOPPED"; col=app_theme.muted(); break;
             default: text="IDLE"; col=app_theme.muted(); break;
         }
@@ -1821,67 +1826,187 @@ public final class owlcat_interface {
         if (composerActionLayout != null && composerActionPanel != null)
             composerActionLayout.show(composerActionPanel, busy ? "stop" : "send");
         if (chatInput!=null) chatInput.setEnabled(!busy);
+        if (thinkingOverlay != null) {
+            if (busy) {
+                thinkingOverlay.showAnimation(owlcat_animations.thinking_mood.thinking);
+            } else {
+                thinkingOverlay.hideAnimation();
+                // Clear the vacated overlay area so no frozen frame is left on screen.
+                if (chatLayer != null) {
+                    chatLayer.repaint();
+                    if (chatScroll != null) chatScroll.repaint();
+                }
+            }
+        }
     }
 
+    /** True from the moment a prompt is dispatched until the run finishes. */
+    private static final AtomicBoolean promptInFlight = new AtomicBoolean(false);
+    /** Bumped by Stop / chat switch / clear so a waiting send can never fire late. */
+    private static final java.util.concurrent.atomic.AtomicLong sendEpoch = new java.util.concurrent.atomic.AtomicLong(0);
+
+    /** Reads the composer and dispatches exactly one prompt, or handles a slash command. */
     private static void sendPrompt() {
         String text = chatInput.getText().trim();
         if (text.startsWith("/")) { chatInput.setText(""); handleSlashCommand(text); return; }
         if (text.isEmpty()) { owlcat_logger.warn("interface: sendPrompt empty"); main_frame.appendToLog("Type a prompt first", "warning"); return; }
-        if (currentProjectRoot==null || !currentProjectRoot.isDirectory()) { owlcat_logger.warn("interface: sendPrompt no project"); JOptionPane.showMessageDialog(projectField,"Set a valid project folder first"); return; }
-        owlcat_provider_config prov = (owlcat_provider_config) providerCombo.getSelectedItem();
-        if (prov==null) { owlcat_logger.warn("interface: sendPrompt no provider"); JOptionPane.showMessageDialog(projectField,"Select a provider first"); return; }
-        if (selectedModelEntry==null) { owlcat_logger.warn("interface: sendPrompt no model"); JOptionPane.showMessageDialog(projectField,"Pick a model from the model dropdown (search inside)"); showModelSearchPopup(modelPickButton); return; }
-        if (!prov.id.equals(selectedModelEntry.providerId)) { prov = owlcat_provider_store.byId(selectedModelEntry.providerId); }
-        if (prov==null || !prov.has_key()) { owlcat_logger.warn("interface: sendPrompt provider has no key"); JOptionPane.showMessageDialog(projectField,"Selected provider has no API key"); return; }
-        if (currentSession==null) bindSession();
-        currentSession.setModel(selectedModelEntry.providerId, selectedModelEntry.providerLabel, selectedModelEntry.modelId);
-        String effort = (String)effortCombo.getSelectedItem();
-        currentSession.setReasoningEffort(effort);
-        currentSession.setMaxTokens(4096);
-        switch(effort){
-            case "minimal": currentSession.setTemperature(0.1); currentSession.setMaxTokens(2048); break;
-            case "low": currentSession.setTemperature(0.15); currentSession.setMaxTokens(3072); break;
-            case "high": currentSession.setTemperature(0.3); currentSession.setMaxTokens(8192); break;
-            default: currentSession.setTemperature(0.2); break;
+        dispatchPrompt(text);
+    }
+
+    /**
+     * The single path that can send a prompt. Guards:
+     *  - one prompt at a time per UI (promptInFlight),
+     *  - never while a session run is already active (session.isRunning()),
+     *  - never a second copy after the "fetch models first" wait.
+     */
+    private static void dispatchPrompt(String text) {
+        if (text == null || text.trim().isEmpty()) return;
+        if (currentProjectRoot==null || !currentProjectRoot.isDirectory()) { owlcat_logger.warn("interface: send blocked - no project"); JOptionPane.showMessageDialog(owlcatRootPanel,"Set a valid project folder first"); return; }
+        if (currentSession != null && currentSession.isRunning()) {
+            owlcat_logger.warn("interface: send blocked - a run is already in progress");
+            main_frame.appendToLog("OwlCat is still working - stop it or wait for the current answer", "warning");
+            return;
         }
-        currentSession.setPermissionAsker(ColdHandHarnessPanelPermissionAsker);
-        long start = System.currentTimeMillis();
-        SimpleDateFormat sdf = new SimpleDateFormat("yyyy-MM-dd HH:mm:ss", java.util.Locale.getDefault());
-        String ts = sdf.format(new Date(start));
-        String logLine = "OwlCat prompt ["+ts+"]: "+text+" ["+prov.label+" / "+selectedModelEntry.modelId+" / "+effort+"]";
-        owlcat_logger.info("interface: " + logLine);
-        main_frame.appendToLog(logLine, "ai");
-        if(activeChatKey.isEmpty() && currentSession!=null) activeChatKey=currentSession.id;
-        long promptTokens=estimateTokens(text);
-        chatTokenTotals.put(activeChatKey,chatTokenTotals.getOrDefault(activeChatKey,0L)+promptTokens);
-        String usageKey=workspaceUsageKey(currentProjectRoot);
-        long workspaceTotal=workspaceTokenTotals.getOrDefault(usageKey,0L)+promptTokens;
-        workspaceTokenTotals.put(usageKey,workspaceTotal); UI_PREFS.putLong(usageKey,workspaceTotal);
-        chatInput.setText("");
-        updateUsageLabel();
-        setBusy(true);
-        String apiKey = prov.get_api_key();
-        String baseUrl = prov.base_url;
-        owlcat_session.submit(currentSession, text, apiKey, baseUrl);
+        if (!promptInFlight.compareAndSet(false, true)) {
+            owlcat_logger.warn("interface: send blocked - prompt already in flight");
+            return;
+        }
+        boolean submitted = false;
+        try {
+            owlcat_provider_config prov = (owlcat_provider_config) providerCombo.getSelectedItem();
+            if (prov==null) { owlcat_logger.warn("interface: send blocked - no provider"); JOptionPane.showMessageDialog(owlcatRootPanel,"Select a provider first"); return; }
+            if (selectedModelEntry==null) {
+                // Models not fetched yet: fetch once, wait for the default model, then send
+                // THIS text. Never re-enter sendPrompt (which would read the composer again).
+                if (prov.has_key() && (prov.cached_models == null || prov.cached_models.isEmpty())) {
+                    main_frame.appendToLog("Fetching models for " + prov.label + "...", "debug");
+                    autoFetchModelsIfNeeded(prov);
+                    waitForModelsThenSend(prov, text, sendEpoch.get());
+                    submitted = true; // ownership transferred to the waiter
+                    return;
+                }
+                owlcat_logger.warn("interface: send blocked - no model");
+                JOptionPane.showMessageDialog(owlcatRootPanel,"Pick a model from the model dropdown (search inside)");
+                owlcat_dialogs.showModelSearchPopup(modelPickButton);
+                return;
+            }
+            if (!prov.id.equals(selectedModelEntry.providerId)) { prov = owlcat_provider_store.byId(selectedModelEntry.providerId); }
+            if (prov==null || !prov.has_key()) { owlcat_logger.warn("interface: send blocked - provider has no key"); JOptionPane.showMessageDialog(owlcatRootPanel,"Selected provider has no API key"); return; }
+            if (currentSession==null) bindSession();
+            if (currentSession == null) { owlcat_logger.warn("interface: send blocked - no session"); return; }
+            // bindSession() clears the guard (it also runs on workspace switches); take it back.
+            promptInFlight.set(true);
+
+            currentSession.setModel(selectedModelEntry.providerId, selectedModelEntry.providerLabel, selectedModelEntry.modelId);
+            rememberModel(selectedModelEntry);
+            String effort = (String)effortCombo.getSelectedItem();
+            currentSession.setReasoningEffort(effort);
+            currentSession.setMaxTokens(4096);
+            switch(effort){
+                case "minimal": currentSession.setTemperature(0.1); currentSession.setMaxTokens(2048); break;
+                case "low": currentSession.setTemperature(0.15); currentSession.setMaxTokens(3072); break;
+                case "high": currentSession.setTemperature(0.3); currentSession.setMaxTokens(8192); break;
+                default: currentSession.setTemperature(0.2); break;
+            }
+            currentSession.setPermissionAsker(owlcatPermissionAsker);
+
+            String modelInfo = prov.label + " :: " + selectedModelEntry.modelId + " [" + effort + "]";
+            owlcat_logger.info("interface: prompt sent to " + modelInfo);
+            main_frame.appendToLog("[AI] PROMPT SENT to " + modelInfo, "ai");
+
+            if(activeChatKey.isEmpty() && currentSession!=null) activeChatKey=currentSession.id;
+            long promptTokens=estimateTokens(text);
+            chatTokenTotals.put(activeChatKey,chatTokenTotals.getOrDefault(activeChatKey,0L)+promptTokens);
+            String usageKey=workspaceUsageKey(currentProjectRoot);
+            long workspaceTotal=workspaceTokenTotals.getOrDefault(usageKey,0L)+promptTokens;
+            workspaceTokenTotals.put(usageKey,workspaceTotal); UI_PREFS.putLong(usageKey,workspaceTotal);
+            chatInput.setText("");
+            updateUsageLabel();
+            setBusy(true);
+            autoNameChat(text);
+            boolean queued = owlcat_session.submit(currentSession, text, prov.get_api_key(), prov.base_url);
+            if (!queued) {
+                owlcat_logger.warn("interface: prompt was not queued (session busy) - restoring the composer");
+                chatInput.setText(text);
+                setBusy(false);
+                main_frame.appendToLog("OwlCat is still working - prompt not sent", "warning");
+                return;
+            }
+            submitted = true;
+        } finally {
+            if (!submitted) promptInFlight.set(false);
+        }
+    }
+
+    /**
+     * Bounded wait for the model list, then ONE send of the captured text.
+     * Runs off the EDT; nothing is re-read from the composer.
+     */
+    private static void waitForModelsThenSend(owlcat_provider_config prov, String captured, long epoch) {
+        new Thread(() -> {
+            long deadline = System.currentTimeMillis() + 10_000;
+            while (System.currentTimeMillis() < deadline) {
+                if (prov.cached_models != null && !prov.cached_models.isEmpty()) break;
+                if (!prov.has_key()) break;
+                try { Thread.sleep(250); } catch (InterruptedException e) { Thread.currentThread().interrupt(); break; }
+            }
+            SwingUtilities.invokeLater(() -> {
+                if (epoch != sendEpoch.get()) {
+                    promptInFlight.set(false);
+                    owlcat_logger.info("interface: pending send dropped (stopped or chat changed)");
+                    return;
+                }
+                if (selectedModelEntry == null) onProviderChanged();
+                if (selectedModelEntry == null) {
+                    promptInFlight.set(false);
+                    owlcat_logger.warn("interface: model fetch produced no model for " + prov.label);
+                    main_frame.appendToLog("No models returned for " + prov.label + " - verify the provider key in AI API settings", "warning");
+                    setBusy(false);
+                    return;
+                }
+                // Hand the in-flight slot back so dispatchPrompt can take it again; the
+                // captured text is sent, never whatever the composer holds now.
+                promptInFlight.set(false);
+                dispatchPrompt(captured);
+            });
+        }, "owlcat-model-wait").start();
+    }
+
+    /** Releases the in-flight guard once the run is over (also used by Stop). */
+    private static void releasePromptGuard() {
+        promptInFlight.set(false);
     }
 
     private static void stopAgent() {
         owlcat_logger.warn("interface: stopAgent requested");
+        sendEpoch.incrementAndGet();
         if (currentSession!=null) currentSession.cancel();
         flushStreamingTimer();
+        streamingCardOpen = false;
+        lastStreamingWrapper = null;
+        activeStreamEvent = null;
         setBusy(false);
+        releasePromptGuard();
         main_frame.appendToLog("OwlCat stop requested", "warning");
     }
 
     private static JPanel renderEvent(owlcat_session.AgentEvent e, boolean autoScroll) {
+        if (e == null) return null;
+        // Only the conversation belongs in the transcript: no step counters, no
+        // "done" cards, no empty assistant bubbles, no model badges.
+        if (e.type == owlcat_session.AgentEvent.Type.STATUS || e.type == owlcat_session.AgentEvent.Type.DONE) return null;
+        if (e.type == owlcat_session.AgentEvent.Type.ASSISTANT_TEXT && (e.body == null || e.body.trim().isEmpty())) return null;
+
         removeEmptyState();
         if (chatContainer.getComponentCount() > 520) {
             for (int i = 0; i < 40 && chatContainer.getComponentCount() > 0; i++) chatContainer.remove(0);
             owlcat_logger.debug("interface: chat history capped, removed oldest");
         }
         JPanel wrapper = createEventCard(e);
-        chatContainer.add(wrapper);
-        chatContainer.add(Box.createVerticalStrut(8));
+        if (wrapper != null) {
+            chatContainer.add(wrapper);
+            chatContainer.add(Box.createVerticalStrut(8));
+        }
         if (!e.streaming) owlcat_logger.debug("interface: renderEvent " + e.type + " " + (e.title==null?"":e.title) + " " + (e.body==null?0:e.body.length()) + " chars");
         chatContainer.revalidate();
         chatContainer.repaint();
@@ -1957,7 +2082,7 @@ public final class owlcat_interface {
         if (e.streaming) {
             WrappingTextArea body = new WrappingTextArea(txt, false);
             body.setFont(new Font("Consolas", Font.PLAIN, 11));
-            body.setForeground(app_theme.accent());
+            body.setForeground(readableOn(app_theme.accent(), bg));
             body.setFont(body.getFont().deriveFont(Font.ITALIC));
             body.setBorder(new EmptyBorder(4,4,4,4));
             body.setAlignmentX(Component.LEFT_ALIGNMENT);
@@ -1984,9 +2109,9 @@ public final class owlcat_interface {
                     if (e.type == owlcat_session.AgentEvent.Type.FILE_EDIT || e.type == owlcat_session.AgentEvent.Type.SHELL || e.type == owlcat_session.AgentEvent.Type.TOOL_CALL) {
                         ta.setFont(new Font("Consolas", Font.PLAIN, 11));
                     }
-                    ta.setForeground(e.type==owlcat_session.AgentEvent.Type.ERROR ? app_theme.BAD : app_theme.text());
+                    ta.setForeground(e.type==owlcat_session.AgentEvent.Type.ERROR ? app_theme.onCard(app_theme.BAD) : app_theme.text());
                     if (e.type==owlcat_session.AgentEvent.Type.SHELL) {
-                        ta.setForeground(app_theme.accent());
+                        ta.setForeground(readableOn(app_theme.accent(), bg));
                         ta.setFont(new Font("Consolas", Font.BOLD, 11));
                     }
                     ta.setEditable(false);
@@ -2028,6 +2153,18 @@ public final class owlcat_interface {
                 main_frame.appendToLog("Copied to clipboard", "debug");
             });
             footer.add(copy);
+        }
+        // Copy transcript for assistant responses
+        if (e.type==owlcat_session.AgentEvent.Type.ASSISTANT_TEXT && e.body!=null && !e.body.trim().isEmpty()) {
+            JButton copyTranscript = new JButton("Copy");
+            copyTranscript.setFont(new Font("Segoe UI", Font.PLAIN, 10));
+            copyTranscript.setMargin(new Insets(2,6,2,6));
+            copyTranscript.setToolTipText("Copy this message to clipboard");
+            copyTranscript.addActionListener(ev-> {
+                Toolkit.getDefaultToolkit().getSystemClipboard().setContents(new java.awt.datatransfer.StringSelection(e.body), null);
+                main_frame.appendToLog("Copied assistant message to clipboard", "debug");
+            });
+            footer.add(copyTranscript);
         }
         if (!dur.isEmpty()) {
             JLabel durLabel = new JLabel(dur);
@@ -2148,7 +2285,7 @@ public final class owlcat_interface {
         JTextArea codeArea = new JTextArea(code);
         codeArea.setFont(new Font("Consolas", Font.PLAIN, 11));
         codeArea.setForeground(app_theme.text());
-        codeArea.setBackground(new Color(18,22,38));
+        codeArea.setBackground(app_theme.glassPanelBg());
         codeArea.setEditable(false);
         codeArea.setLineWrap(true);
         codeArea.setWrapStyleWord(true);
@@ -2161,30 +2298,38 @@ public final class owlcat_interface {
         return bubble;
     }
 
+    /**
+     * Bubble fills are derived from the active theme (a tint over the theme card),
+     * so a light theme gets pale bubbles with dark text and a dark theme gets deep
+     * bubbles with light text.
+     */
     private static Color cardBg(owlcat_session.AgentEvent.Type t){
+        Color base = app_theme.flatten(app_theme.glassCardBg(), app_theme.panelBg());
+        boolean dark = app_theme.isDark();
+        float tint = dark ? 0.10f : 0.05f;
         switch(t){
-            case USER_PROMPT: return new Color(37,49,72);
-            case ASSISTANT_TEXT: return new Color(26,32,52);
-            case ERROR: return new Color(56,24,30);
-            case FILE_EDIT: case SHELL: case TOOL_CALL: return new Color(30,42,56);
-            default: return new Color(26,32,52);
+            case USER_PROMPT: return app_theme.blend(base, app_theme.accent2(), tint);
+            case ASSISTANT_TEXT: return base;
+            case ERROR: return app_theme.blend(base, app_theme.BAD, dark ? 0.16f : 0.10f);
+            case FILE_EDIT: case SHELL: case TOOL_CALL: return app_theme.blend(base, app_theme.accent(), tint);
+            default: return base;
         }
     }
     private static Color cardBorder(owlcat_session.AgentEvent.Type t){
         switch(t){
-            case USER_PROMPT: return app_theme.withAlpha(app_theme.accent2(), 60);
-            case ASSISTANT_TEXT: return app_theme.withAlpha(app_theme.accent(), 40);
-            case ERROR: return app_theme.withAlpha(app_theme.BAD, 80);
-            case FILE_EDIT: case SHELL: case TOOL_CALL: return app_theme.withAlpha(app_theme.accent2(), 40);
-            default: return app_theme.withAlpha(app_theme.accent(), 40);
+            case USER_PROMPT: return app_theme.withAlpha(app_theme.accent2(), 110);
+            case ASSISTANT_TEXT: return app_theme.withAlpha(app_theme.accent(), 70);
+            case ERROR: return app_theme.withAlpha(app_theme.BAD, 130);
+            case FILE_EDIT: case SHELL: case TOOL_CALL: return app_theme.withAlpha(app_theme.accent2(), 90);
+            default: return app_theme.withAlpha(app_theme.accent(), 70);
         }
     }
     private static Color cardTitleColor(owlcat_session.AgentEvent.Type t){
         switch(t){
-            case USER_PROMPT: return app_theme.accent2();
+            case USER_PROMPT: return readableOn(app_theme.accent2(), cardBg(t));
             case ASSISTANT_TEXT: return app_theme.text();
-            case ERROR: return app_theme.BAD;
-            case FILE_EDIT: case SHELL: case TOOL_CALL: return app_theme.accent2();
+            case ERROR: return readableOn(app_theme.BAD, cardBg(t));
+            case FILE_EDIT: case SHELL: case TOOL_CALL: return readableOn(app_theme.accent2(), cardBg(t));
             default: return app_theme.text();
         }
     }

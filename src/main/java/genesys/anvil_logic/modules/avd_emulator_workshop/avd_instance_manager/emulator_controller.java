@@ -256,7 +256,7 @@ public class emulator_controller {
         boolean deviceLogged = false;
         int lastProgress = -1;
         adb.quietMode = true;
-        // Slow-PC fix: cache the serial after first sighting instead of spawning
+        // Cache the serial after first sighting instead of spawning
         // `adb devices` on every 2s tick. Re-query only if the shell probe fails
         // (device vanished) or no device has been seen yet.
         String cachedSerial = null;
@@ -362,8 +362,8 @@ public class emulator_controller {
         if (booted && !"cold".equals(mode)) clearSnapshotDirty();
         if (booted) {
             try {
-                // One `adb devices` for both probes (slow-PC: fewer process spawns
-                // while the guest is still settling after boot).
+                // One `adb devices` for both probes, keeping process spawns low
+                // while the guest is still settling after boot.
                 String serial = deviceSerial();
                 String av = androidVersion(serial);
                 appendToLog("Android version: " + av, "info");
@@ -390,7 +390,7 @@ public class emulator_controller {
         cmd.add("-no-audio");
         cmd.add("-no-boot-anim");
         if (wipeData) cmd.add("-wipe-data");
-        // Always set: network emulation + metrics cost CPU even on cold boot (slow-PC fix).
+        // Always set: network emulation and metrics cost CPU even on cold boot.
         cmd.add("-no-metrics");
         cmd.add("-netspeed");
         cmd.add("full");
@@ -579,8 +579,8 @@ public class emulator_controller {
     }
 
     /**
-     * Slow-PC fix: single adb invocation for all three props instead of three
-     * spawns. Pass a cached serial to avoid a second `adb devices` call.
+     * Single adb invocation for all three props instead of three spawns.
+     * Pass a cached serial to avoid a second `adb devices` call.
      */
     public String androidVersion(String serial) {
         if (serial == null) return "no device is online via adb";
@@ -603,8 +603,8 @@ public class emulator_controller {
     }
 
     /**
-     * Slow-PC fix: max 2 adb invocations (su id + one combined shell probe)
-     * instead of 3, and serial is passed in so callers do one `adb devices`.
+     * At most two adb invocations (su id + one combined shell probe)
+     * and the serial is passed in so callers do one `adb devices`.
      */
     public boolean isRooted(String serial) {
         if (serial == null) return false;
@@ -622,8 +622,8 @@ public class emulator_controller {
     }
 
     /**
-     * Slow-PC fix: one serial lookup + 2 adb calls total (su id + combined
-     * magisk/su probe). Old code did 2 serial lookups + up to 5 adb calls.
+     * One serial lookup + 2 adb calls total (su id + combined
+     * magisk/su probe).
      */
     public String rootStatus(String serial) {
         if (serial == null) return "no device is online via adb";

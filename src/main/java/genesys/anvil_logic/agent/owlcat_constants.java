@@ -1,9 +1,9 @@
 package genesys.anvil_logic.agent;
 
 /**
- * Central constants for the OwlCat Agent harness.
- * Holds file names, path keys, capacity limits, and UI constants
- * shared across owlcat_interface, owlcat_api_connections, and owlat_memory.
+ * Central constants for the OwlCat Agent.
+ * File names, path keys, capacity limits and UI strings shared across the
+ * interface, API connections, memory manager, tools and MCP/skills.
  */
 public final class owlcat_constants {
 
@@ -15,7 +15,9 @@ public final class owlcat_constants {
     public static final String VAULT_FILE = "harness_vault.key";
 
     // --- Directory segments ---
-    public static final String ENV_HARNESS_DIR = "ApkBox_Environment" + java.io.File.separator + "harness";
+    public static final String ENV_HARNESS_DIR = "ApkBox_Environment" + java.io.File.separator + "OwlCat";
+    public static final String MCP_DIR = "mcp";
+    public static final String SKILLS_DIR = "skills";
     public static final String RUNTIME_MEMORY_DIR = "runtime_memory";
 
     // --- Capacity limits ---
@@ -24,7 +26,7 @@ public final class owlcat_constants {
     public static final int MAX_MODEL_ID_LEN = 256;
     public static final int MAX_STEPS = 28;
     public static final int MAX_CONTEXT_CHARS = 36000;
-    public static final int MAX_SYSTEM_CHARS = 8000;
+    public static final int MAX_SYSTEM_CHARS = 12000;
     public static final int MAX_HISTORY = 600;
     public static final int MAX_TOOL_OUTPUT_CHARS = 8000;
     public static final int MAX_READ_BYTES = 2 * 1024 * 1024;
@@ -76,6 +78,15 @@ public final class owlcat_constants {
     public static final String CACHE_OWLCAT_PROJECT = "owlcat_project";
     public static final String CACHE_OWLCAT_PROVIDER = "owlcat_provider";
     public static final String CACHE_OWLCAT_MODEL = "owlcat_model";
+    /** providerId::modelId - survives provider reordering and duplicate model ids. */
+    public static final String CACHE_OWLCAT_MODEL_KEY = "owlcat_model_key";
     public static final String CACHE_OWLCAT_EFFORT = "owlcat_effort";
+    public static final String CACHE_OWLCAT_WORKSPACES = "owlcat_workspaces";
+    /** Newline separated absolute paths the user allowed for outside-project access. */
+    public static final String CACHE_OWLCAT_ALLOWED_PATHS = "owlcat_allowed_paths";
+    /** "true" when outside-project operations must ask the user first (default). */
+    public static final String CACHE_OWLCAT_ASK_OUTSIDE = "owlcat_ask_outside";
+    /** Encrypted API key mirror, one entry per provider id. */
+    public static final String CACHE_KEY_PREFIX = "owlcat_key_";
     public static final String MEMORY_CACHE_KEY_PREFIX = "harness_memory_file_";
 }

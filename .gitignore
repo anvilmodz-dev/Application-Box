@@ -51,6 +51,7 @@ bin/
 ApkBox_Environment/
 warek_memory_cache.dat
 apkbox_memory_cache.dat
+anvil_memory_cache.dat
 startup.txt
 temp_builds/
 grok_gen_*.bat

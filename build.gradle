@@ -4,7 +4,7 @@ plugins {
     id 'org.openjfx.javafxplugin' version '0.0.13'
 }
 
-group   = 'community.anvil.warek'
+group   = 'inksthedev.arek'
 version = '2.0'
 
 repositories {

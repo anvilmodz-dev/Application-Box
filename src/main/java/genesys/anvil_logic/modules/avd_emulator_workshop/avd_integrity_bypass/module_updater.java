@@ -1,6 +1,7 @@
 package genesys.anvil_logic.modules.avd_emulator_workshop.avd_integrity_bypass;
 
 import com.formdev.flatlaf.FlatClientProperties;
+import genesys.anvil_logic.agent.owlcat_provider_store;
 import genesys.anvil_logic.modules.avd_emulator_workshop.avd_instance_manager.adb_shell_util;
 import genesys.anvil_logic.modules.avd_emulator_workshop.avd_instance_manager.avd_integrity_config;
 import genesys.anvil_logic.modules.avd_emulator_workshop.avd_instance_manager.emulator_controller;
@@ -42,9 +43,9 @@ public class module_updater {
         repos.put("avd-network-fix", "and-Python/avd-network-fix");
 
         boolean hasHarnessTmp = false;
-        try { hasHarnessTmp = genesys.anvil_logic.modules.harness.harness_provider_store.hasAnyUsable(); } catch(Exception ignored){}
+        try { hasHarnessTmp = owlcat_provider_store.hasAnyUsable(); } catch(Exception ignored){}
         final boolean hasHarness = hasHarnessTmp;
-        String harnessNote = hasHarness ? "OwlCat AI provider configured." : "Direct GitHub API mode. Add a Harness AI provider for assisted troubleshooting.";
+        String harnessNote = hasHarness ? "OwlCat AI provider configured." : "Direct GitHub API mode. Add an OwlCat AI provider for assisted troubleshooting.";
 
         List<ModuleUpdateInfo> infos = new ArrayList<>();
         for (Map.Entry<String,String> e : repos.entrySet()) {

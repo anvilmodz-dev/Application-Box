@@ -113,7 +113,17 @@ public class local_storage {
 		});
 	}
 
+	/**
+	 * Root folder that owns {@code ApkBox_Environment}.
+	 *
+	 * <p>From a Gradle/IDE build the code source points inside
+	 * {@code build/classes/java}, so the enclosing project root is used and the
+	 * build output tree stays untouched. A shipped JAR keeps the classic
+	 * "beside the JAR" behaviour.</p>
+	 */
 	public static String get_default_path(){
+        String cached = cachedDefaultPath;
+        if (cached != null) return cached;
         File jarLocation = null;
 
         try {
@@ -122,8 +132,172 @@ public class local_storage {
             throw new RuntimeException(e);
         }
 
-        return jarLocation.getParentFile().getAbsolutePath() + File.separator;
+        File location = jarLocation.isFile() ? jarLocation.getParentFile() : jarLocation;
+        File root = resolveWorkspaceRoot(location == null ? new File(".") : location);
+        cachedDefaultPath = root.getAbsolutePath() + File.separator;
+        return cachedDefaultPath;
 	}
+
+	private static volatile String cachedDefaultPath = null;
+
+	/**
+	 * Returns the enclosing project root for build output folders, otherwise the
+	 * given folder unchanged. A folder counts as a project root when it carries one
+	 * of the build markers Gradle/IDEA/plain javac produce next to their output.
+	 */
+	private static File resolveWorkspaceRoot(File start) {
+		File cursor = start;
+		for (int depth = 0; cursor != null && depth < 8; depth++, cursor = cursor.getParentFile()) {
+			String lower = cursor.getAbsolutePath().toLowerCase(java.util.Locale.ROOT);
+			boolean buildOutput = lower.endsWith(File.separator + "build" + File.separator + "classes" + File.separator + "java")
+					|| lower.endsWith(File.separator + "build" + File.separator + "classes" + File.separator + "java" + File.separator + "main")
+					|| lower.endsWith(File.separator + "build" + File.separator + "libs")
+					|| lower.endsWith(File.separator + "out" + File.separator + "production")
+					|| lower.endsWith(File.separator + "bin");
+			if (!buildOutput) continue;
+			File parent = cursor;
+			for (int up = 0; parent != null && up < 6; up++, parent = parent.getParentFile()) {
+				if (new File(parent, "settings.gradle").isFile()
+						|| new File(parent, "settings.gradle.kts").isFile()
+						|| new File(parent, "build.gradle").isFile()
+						|| new File(parent, "gradlew.bat").isFile()
+						|| new File(parent, "pom.xml").isFile()
+						|| new File(parent, ".git").isDirectory()) {
+					System.out.println("[INFO] Dev build detected - environment root is " + parent.getAbsolutePath());
+					migrateLegacyEnvironment(cursor, parent);
+					return parent;
+				}
+			}
+		}
+		return start;
+	}
+
+	/**
+	 * Copies an existing environment found in a build output folder into the project
+	 * root on first run, so keys, providers, memory and resources carry over.
+	 */
+	private static void migrateLegacyEnvironment(File legacyBase, File newRoot) {
+		try {
+			File legacy = new File(legacyBase, "ApkBox_Environment");
+			if (!legacy.isDirectory() && legacyBase.getParentFile() != null) {
+				// Gradle places classes in build/classes/java/main; the environment may sit one level up.
+				legacy = new File(legacyBase.getParentFile(), "ApkBox_Environment");
+			}
+			File target = new File(newRoot, "ApkBox_Environment");
+			if (legacy.isDirectory() && !target.exists()) {
+				copyTree(legacy, target);
+				System.out.println("[INFO] Migrated legacy environment from " + legacy.getAbsolutePath());
+			}
+			migrateLegacyCache(legacyBase, newRoot);
+		} catch (Exception e) {
+			System.out.println("[WARN] Legacy environment migration skipped: " + e.getMessage());
+		}
+	}
+
+	/** Copies {@code anvil_memory_cache.dat} from the same source folders. */
+	private static void migrateLegacyCache(File legacyBase, File newRoot) {
+		try {
+			File target = new File(newRoot, "anvil_memory_cache.dat");
+			if (target.exists()) return;
+			File[] candidates = { legacyBase, legacyBase.getParentFile() };
+			for (File dir : candidates) {
+				if (dir == null) continue;
+				File cacheFile = new File(dir, "anvil_memory_cache.dat");
+				if (!cacheFile.isFile()) continue;
+				java.nio.file.Files.copy(cacheFile.toPath(), target.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+				System.out.println("[INFO] Migrated cache from " + cacheFile.getAbsolutePath());
+				return;
+			}
+		} catch (Exception e) {
+			System.out.println("[WARN] Cache migration skipped: " + e.getMessage());
+		}
+	}
+
+	private static void copyTree(File source, File target) throws IOException {
+		if (source.isDirectory()) {
+			if (!target.isDirectory() && !target.mkdirs() && !target.isDirectory()) return;
+			File[] kids = source.listFiles();
+			if (kids == null) return;
+			for (File k : kids) copyTree(k, new File(target, k.getName()));
+		} else {
+			File parent = target.getParentFile();
+			if (parent != null && !parent.isDirectory()) parent.mkdirs();
+			java.nio.file.Files.copy(source.toPath(), target.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+		}
+	}
+
+	/** {@code .../ApkBox_Environment} (created when missing). */
+	public static File get_environment_dir() {
+		File dir = new File(get_default_path(), "ApkBox_Environment");
+		if (!dir.isDirectory()) dir.mkdirs();
+		return dir;
+	}
+
+	/** {@code .../ApkBox_Environment/OwlCat} (created when missing). */
+	public static File get_owlcat_dir() {
+		File dir = new File(get_environment_dir(), "OwlCat");
+		if (!dir.isDirectory()) dir.mkdirs();
+		return dir;
+	}
+
+	/** {@code .../ApkBox_Environment/OwlCat/mcp} - installed MCP servers. */
+	public static File get_owlcat_mcp_dir() {
+		File dir = new File(get_owlcat_dir(), "mcp");
+		if (!dir.isDirectory()) dir.mkdirs();
+		return dir;
+	}
+
+	/** {@code .../ApkBox_Environment/OwlCat/skills} - installed agent skills. */
+	public static File get_owlcat_skills_dir() {
+		File dir = new File(get_owlcat_dir(), "skills");
+		if (!dir.isDirectory()) dir.mkdirs();
+		return dir;
+	}
+
+    /**
+     * Returns the OwlCat console metrics file path.
+     * File: ApkBox_Environment/OwlCat/anvil_console_metrics.txt
+     * Deleted on app start to ensure fresh logs per session.
+     */
+    public static File get_owlcat_metrics_file() {
+        return new File(get_owlcat_dir(), "anvil_console_metrics.txt");
+    }
+
+    /**
+     * Deletes the OwlCat console metrics file (called on app start before PIN).
+     */
+    public static void clear_owlcat_metrics() {
+        File f = get_owlcat_metrics_file();
+        if (f.isFile()) {
+            f.delete();
+        }
+    }
+
+    /**
+     * Ensures owlcat_core_concious.md exists in ApkBox_Environment/OwlCat/
+     * Copies from classpath resource if missing.
+     */
+    public static void ensure_owlcat_core_concious() {
+        File target = new File(get_owlcat_dir(), "owlcat_core_concious.md");
+        if (target.isFile()) return; // already exists
+
+        try {
+            // Try to load from classpath (src/main/resources)
+            java.net.URL resource = local_storage.class.getClassLoader().getResource("owlcat_core_concious.md");
+            if (resource != null) {
+                java.nio.file.Files.copy(
+                    java.nio.file.Paths.get(resource.toURI()),
+                    target.toPath(),
+                    java.nio.file.StandardCopyOption.REPLACE_EXISTING
+                );
+                appendToLog("[D] owlcat_core_concious.md deployed to OwlCat directory", "debug");
+            } else {
+                appendToLog("[WARN] owlcat_core_concious.md not found in classpath resources", "warning");
+            }
+        } catch (Exception e) {
+            appendToLog("[ERR] Failed to deploy owlcat_core_concious.md: " + e.getMessage(), "error");
+        }
+    }
 
 	public static File selectDirectory(String title) {
 		return selectDirectory(null, title);

@@ -6,6 +6,8 @@ import spawner.main_panels_menu;
 import javax.swing.*;
 import javax.swing.border.TitledBorder;
 import java.awt.*;
+import java.util.Timer;
+import java.util.TimerTask;
 
 import static genesys.tools.utility_tools.getRandomTip;
 
@@ -90,12 +92,12 @@ public class home_activity {
         tipsLabel.putClientProperty(app_theme.PROP_LABEL_KIND, app_theme.LABEL_TEXT);
         tipsPanel.add(tipsLabel, BorderLayout.CENTER);
 
-        tipsPanel.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
-        tipsPanel.addMouseListener(new java.awt.event.MouseAdapter() {
-            public void mouseClicked(java.awt.event.MouseEvent evt) {
-                tipsLabel.setText(getRandomTip());
+        // Auto-rotate tips every 15 seconds
+        new Timer("home-tips-rotator", true).scheduleAtFixedRate(new TimerTask() {
+            @Override public void run() {
+                SwingUtilities.invokeLater(() -> tipsLabel.setText(getRandomTip()));
             }
-        });
+        }, 15000, 15000);
 
         top_wrapper.add(tipsPanel);
         top_wrapper.add(Box.createVerticalStrut(20));

@@ -8,7 +8,7 @@ import javax.swing.*;
 import java.awt.*;
 
 /**
- * Agent view: full-screen OwlCat Agent harness shown from the pinned toolbar.
+ * Agent view: full-screen OwlCat Agent workspace shown from the pinned toolbar.
  * Replaces the panels area while the toolbar stays visible (like the About section).
  */
 public class agent_activity {

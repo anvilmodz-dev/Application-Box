@@ -117,8 +117,7 @@ public class handle_avd_integrity_bypass {
         cfg = new avd_integrity_config(cacheManager);
         controller = new emulator_controller(cfg);
         adb = controller.adb();
-        // Drop cached slides from any previous build so the UI never shows
-        // components bound to the old cfg/controller instance.
+        // Drop cached slides so the UI is rebuilt against the current controller.
         slides = new JComponent[6];
         busy = false;
         cancelRequested = false;
@@ -2113,7 +2112,6 @@ public class handle_avd_integrity_bypass {
         return base == null ? new Color(24, 26, 36) : spawner.app_theme.blend(base, new Color(18, 20, 30), 0.25f);
     }
 
-    // (card helpers moved to spawner.app_theme)
 
     private static String cHex(Color c) {
         return String.format("#%02X%02X%02X", c.getRed(), c.getGreen(), c.getBlue());
@@ -2154,9 +2152,8 @@ public class handle_avd_integrity_bypass {
                 repaint();
                 return;
             }
-            // If an animation is still in flight, drop its outgoing slide now -
-            // otherwise interrupted slides pile up undisposed in the host,
-            // causing ghost visuals and ever-growing repaint cost (lag).
+            // Drop the outgoing slide of an interrupted animation so only one
+            // slide stays mounted per transition.
             if (anim != null && anim.isRunning()) {
                 anim.stop();
                 if (prev != null) {

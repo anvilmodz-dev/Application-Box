@@ -34,12 +34,13 @@ import javax.swing.event.DocumentEvent;
 import javax.swing.event.DocumentListener;
 import javax.swing.filechooser.FileNameExtensionFilter;
 import javax.swing.table.DefaultTableModel;
+
+import spawner.animations.gritty_press;
 import spawner.main_frame;
 import spawner.main_frame_helper;
 import spawner.app_theme;
 import spawner.animations.fire.FireButton;
 import spawner.animations.ice.IceButton;
-import spawner.buttonry.gritty_press;
 
 
 import static genesys.anvil_logic.modules.modding.apktool.ai_helpers.*;
@@ -79,8 +80,8 @@ public class apktool_wrapper {
     private static JLabel lifecycleResumeLabel;
     private static JLabel lifecyclePauseLabel;
     private static JLabel lifecycleDestroyLabel;
-    // Retained as headless state holders (no visible panel since scan UI moved to
-    // app_scanner_panel): initialized so SCAN-phase setText() calls can never NPE.
+    // Headless state holders for the scan phase: the visible scan UI lives in
+    // app_scanner_panel, these fields keep SCAN-phase setText() calls safe.
     private static JTextField scanPkgField = new JTextField();
     private static JTextField scanVerField = new JTextField();
     private static JTextField scanVerCodeField = new JTextField();
@@ -161,7 +162,7 @@ public class apktool_wrapper {
         gbc.weightx = 1.0d;
         addApkToolSection(apktool_panel, gbc, x, xx);
         addExtrasContainer(apktool_panel, gbc);
-        // Sync fields that were moved to app_scanner_panel - keep old references for updateEnablement
+        // Mirror the buttons owned by app_scanner_panel so updateEnablement can reach them.
         try {
             if (openManifestBtn == null) openManifestBtn = genesys.anvil_logic.modules.modding.app_decompiled_scanner.app_scanner_panel.openManifestBtn;
             if (openLibsBtn == null) openLibsBtn = genesys.anvil_logic.modules.modding.app_decompiled_scanner.app_scanner_panel.openLibsBtn;
@@ -586,9 +587,8 @@ public class apktool_wrapper {
             scanWorkerThread.setPriority(Thread.NORM_PRIORITY - 1);
             scanWorkerThread.start();
         });
-        // Delegate toggleDebugBtn handling to app_scanner_panel (moved logic) - guard null
-        if (toggleDebugBtn != null) {
-            toggleDebugBtn.addActionListener(e2 -> {
+        // Delegate toggleDebugBtn handling to app_scanner_panel - guard null
+        if (toggleDebugBtn != null) {            toggleDebugBtn.addActionListener(e2 -> {
                 String modified;
                 String dir = what_to_recompile.getText().trim();
                 if (dir.isEmpty()) return;
@@ -614,14 +614,6 @@ public class apktool_wrapper {
                     try { genesys.anvil_logic.modules.modding.app_decompiled_scanner.app_scanner_panel.setIl2CppStatus(false); } catch(Exception ignored){}
                 } catch (Exception ex) { main_frame.appendToLog("Failed to toggle debug: " + ex.getMessage() + "\n", "error"); }
             });
-        } else {
-            // fallback: delegate to new panel's button if old is null (moved)
-            try {
-                JButton newBtn = genesys.anvil_logic.modules.modding.app_decompiled_scanner.app_scanner_panel.toggleDebugBtn;
-                if (newBtn != null) {
-                    // already wired in new panel's wireActions, no need to duplicate
-                }
-            } catch(Exception ignored){}
         }
         if (findAdsBtn != null) findAdsBtn.addActionListener(e3 -> {
             String dir = what_to_recompile.getText().trim();
@@ -1338,7 +1330,7 @@ public class apktool_wrapper {
         gbc.gridwidth = 1;
         gbc.anchor = GridBagConstraints.CENTER;
 
-        // Row 5: OwlCat Research button (full width) - uses harness_provider_store
+        // Row 5: OwlCat Research button (full width) - uses owlcat_provider_store
         gbc.gridx = 0;
         gbc.gridy = 5;
         gbc.gridwidth = 3;
@@ -1390,7 +1382,7 @@ public class apktool_wrapper {
         gbc.gridwidth = 1;
         gbc.anchor = GridBagConstraints.CENTER;
 
-        // Row 5: OwlCat Research button (full width) - uses harness_provider_store
+        // Row 5: OwlCat Research button (full width) - uses owlcat_provider_store
         gbc.gridx = 0;
         gbc.gridy = 5;
         gbc.gridwidth = 3;
@@ -1541,8 +1533,7 @@ public class apktool_wrapper {
      * Builds a target-list card: label on the left, scrollable JList in the center,
      * + / - buttons on the right. Returns a RoundedCard ready to add to a parent.
      */
-    private static app_theme.RoundedCard buildTargetListCard(DefaultListModel<String> model,
-                                                             String cacheKey, boolean isDecompile) {
+    private static app_theme.RoundedCard buildTargetListCard(DefaultListModel<String> model, String cacheKey, boolean isDecompile) {
         // Vertical layout: target list first, full-width queue actions underneath.
         JPanel inner = new JPanel(new BorderLayout(0, 7));
         inner.setOpaque(false);

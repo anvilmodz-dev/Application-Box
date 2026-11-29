@@ -1,9 +1,9 @@
 package genesys.anvil_logic.modules.media.audio_mastering;
 
 import com.formdev.flatlaf.FlatClientProperties;
-import genesys.anvil_logic.modules.harness.harness_api_client;
-import genesys.anvil_logic.modules.harness.harness_provider_config;
-import genesys.anvil_logic.modules.harness.harness_provider_store;
+import genesys.anvil_logic.agent.owlcat_api_connections;
+import genesys.anvil_logic.agent.owlcat_provider_config;
+import genesys.anvil_logic.agent.owlcat_provider_store;
 import genesys.memory.local_storage;
 import spawner.main_frame;
 
@@ -644,10 +644,10 @@ public class audio_mastering_panel {
             setStatus("Run Analyze first so the AI has measurements to work with.");
             return;
         }
-        harness_provider_store.load();
-        harness_provider_config chosen = null;
+        owlcat_provider_store.load();
+        owlcat_provider_config chosen = null;
         String model = null;
-        for (harness_provider_config p : harness_provider_store.enabled()) {
+        for (owlcat_provider_config p : owlcat_provider_store.enabled()) {
             if (p.cached_models != null && !p.cached_models.isEmpty() && p.has_key()) {
                 chosen = p;
                 model = p.cached_models.get(0);
@@ -655,7 +655,7 @@ public class audio_mastering_panel {
             }
         }
         if (chosen == null) {
-            for (harness_provider_config p : harness_provider_store.all()) {
+            for (owlcat_provider_config p : owlcat_provider_store.all()) {
                 if (p.has_key()) {
                     chosen = p;
                     model = p.cached_models != null && !p.cached_models.isEmpty() ? p.cached_models.get(0) : "openai/gpt-oss-120b";
@@ -664,10 +664,10 @@ public class audio_mastering_panel {
             }
         }
         if (chosen == null || model == null) {
-            JOptionPane.showMessageDialog(reportArea, "No OwlCat harness provider configured.\nAdd one in OwlCat Agent, or dial the chain in by hand.", "AI unavailable", JOptionPane.WARNING_MESSAGE);
+            JOptionPane.showMessageDialog(reportArea, "No OwlCat AI provider configured.\nAdd one in OwlCat settings > AI API settings, or dial the chain in by hand.", "AI unavailable", JOptionPane.WARNING_MESSAGE);
             return;
         }
-        final harness_provider_config fc = chosen;
+        final owlcat_provider_config fc = chosen;
         final String fm = model;
         final String flabel = (fc.label == null || fc.label.isEmpty()) ? fc.base_url : fc.label;
         final String fbase = fc.base_url == null ? "" : fc.base_url;
@@ -679,16 +679,16 @@ public class audio_mastering_panel {
         new Thread(() -> {
             long aiT0 = System.currentTimeMillis();
             try {
-                List<harness_api_client.Msg> msgs = new ArrayList<>();
-                msgs.add(new harness_api_client.Msg("system", MASTERING_GUIDE));
-                msgs.add(new harness_api_client.Msg("user", "Genre: " + (fgenre.isEmpty() ? "unspecified" : fgenre) + "\n\nMix measurements:\n" + report));
+                List<owlcat_api_connections.Msg> msgs = new ArrayList<>();
+                msgs.add(new owlcat_api_connections.Msg("system", MASTERING_GUIDE));
+                msgs.add(new owlcat_api_connections.Msg("user", "Genre: " + (fgenre.isEmpty() ? "unspecified" : fgenre) + "\n\nMix measurements:\n" + report));
                 int sentChars = MASTERING_GUIDE.length() + msgs.get(1).content.length();
                 appendToLog("[master] AI harness session > " + flabel + " / " + fm + "\n"
                         + "  endpoint: " + (fbase.isEmpty() ? "<default>" : fbase) + "\n"
                         + "  params: temp=0.3 maxTokens=2048 | genre: " + (fgenre.isEmpty() ? "unspecified" : fgenre) + "\n"
                         + "  sending: guide + measurements (" + sentChars + " chars)\n", "ai");
                 java.util.concurrent.atomic.AtomicBoolean cancel = new java.util.concurrent.atomic.AtomicBoolean(false);
-                String answer = harness_api_client.streamChat(fc, fm, msgs, 0.3, 2048, cancel, null);
+                String answer = owlcat_api_connections.streamChat(fc, fm, msgs, 0.3, 2048, cancel, null);
                 if (answer == null || answer.isEmpty()) {
                     appendToLog("[master] AI harness session < " + flabel + " / " + fm + " returned EMPTY after "
                             + ((System.currentTimeMillis() - aiT0) / 1000) + "s - check provider/model.\n", "error");

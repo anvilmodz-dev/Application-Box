@@ -1,4 +1,4 @@
-# A.R.E.K ANDROID REVERSE ENGINEERING KIT (formally application Box)
+# A.R.E.K ANDROID REVERSE ENGINEERING KIT (formally Application Box)
 
 **Windows Android Reverse Engineering Kit**
 
@@ -7,25 +7,45 @@ decompiler, APK rebuild, smali injector, JNI injector, .so injector, APK signer,
 ad and protection scanning, device management, native instrumentation and media
 tooling, all in one JavaFX/Swing application.
 
-Made by **inksthedev** for the community, built to be improved by the community.
+Made with love by **inks** — built over years of personal research and modding workflow.
 
 [Discord: https://discord.gg/azHyaRSXX3](https://discord.gg/azHyaRSXX3)
 
 **Auth access code:** `654321`
 
-## A Personal Tool
+## About
 
-ApkBox started as a personal tool — built for my own Android research and
-modding workflow, by me (Inks). I'm publishing it because someone out there
-might need exactly this, and if it saves you a fraction of the time it took me
-to assemble, it's worth sharing.
+This is a personal tool that grew from my own Android research and modding workflow.
+I'm publishing it because someone out there might need exactly this, and if it saves
+you a fraction of the time it took to assemble, it's worth sharing.
 
 Be aware that some parts may still be faulty or rough around the edges — this
-is v1.0 of a tool that grew organically from a personal project, and not
-everything has been battle-tested on every device or APK. I'll keep updating
-and fixing things as much as possible as I learn about issues. If something
-misbehaves, hit the Discord and tell me — that's the fastest way to get it
-patched.
+is a tool that grew organically from a personal project, and not everything has
+been battle-tested on every device or APK. I'll keep updating and fixing things
+as I learn about issues. If something misbehaves, hit the Discord and tell me.
+
+**Disclaimer:** AREK is a wrapper that bundles and integrates many excellent
+open-source projects. I did not create the underlying tools — credit goes to
+their respective authors and maintainers:
+
+- [apktool](https://github.com/iBotPeaches/Apktool) — APK decompilation/recompilation
+- [aapt2](https://android.googlesource.com/platform/frameworks/base/+/master/tools/aapt2) — Android Asset Packaging Tool
+- [zipalign](https://developer.android.com/studio/command-line/zipalign) — APK alignment
+- [apksigner](https://developer.android.com/studio/command-line/apksigner) — APK signing
+- [ADB](https://developer.android.com/studio/command-line/adb) — Android Debug Bridge
+- [scrcpy](https://github.com/Genymobile/scrcpy) — Screen mirroring
+- [Frida](https://frida.re/) — Dynamic instrumentation
+- [FFmpeg](https://ffmpeg.org/) — Media processing
+- [yt-dlp](https://github.com/yt-dlp/yt-dlp) — Video downloader
+- [apkeep](https://github.com/EFForg/apkeep) — APK downloader
+- [7-Zip](https://www.7-zip.org/) — Compression
+- [FlatLaf](https://www.formdev.com/flatlaf/) — Look and feel
+- [Gson](https://github.com/google/gson) — JSON parsing
+- [OkHttp](https://square.github.io/okhttp/) — HTTP client
+- [JavaFX](https://openjfx.io/) — UI framework
+
+Each bundled project keeps its own licence — see the **CREDITS** view in the app
+for links and licence names.
 
 ## Highlights
 
@@ -85,9 +105,6 @@ ui/                    icons and optional credits logos
 The resolver searches these folders recursively, so older installs that keep a
 binary in the old flat `Resources/` root keep working.
 
-Each bundled project keeps its own licence - see the **CREDITS** view in the app
-for links and licence names.
-
 ## Workspace
 
 `ApkBox_Environment/` beside the JAR:
@@ -96,12 +113,11 @@ for links and licence names.
 Decompiled/  Compiled/  Extracted/  Payloads/  Logs/  Resources/
 ```
 
-## Community
+## Links
 
 - Discord: https://discord.gg/azHyaRSXX3
-- Issues and pull requests are welcome. AREK was made by inksthedev for the
-  community and exists to make reverse engineering transparent and to push back
-  against corporate lock-in and user-hostile software practices.
+- Source: https://github.com/inksthedev/AREK
+- Issues and pull requests are welcome.
 
 ## Privacy
 

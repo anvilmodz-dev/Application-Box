@@ -141,17 +141,12 @@ public class main_frame_helper {
         gbc.anchor = GridBagConstraints.WEST;
 
         JLabel statusInfo = new JLabel("Status: Ready");
-        // 7. IMPROVEMENT: Use FlatLaf colors for a theme-aware look
-        statusInfo.setForeground(UIManager.getColor("Label.disabledForeground")); // Use a disabled/faded color for initial status
+        statusInfo.setForeground(app_theme.muted());
         converter_panel.add(statusInfo, gbc);
 
-        // ... (Add event handlers below this line, no changes needed for logic) ...
-        // Note: In the event handlers, you're still using hardcoded Colors (RED, BLUE, GREEN).
-        // For full FlatLaf compliance, you should use UIManager.getColor("Component.error.foreground")
-        // or similar keys, but using hardcoded Colors is acceptable for status feedback.
+        // Status feedback uses the themed colour tokens below.
 
         // Add event handlers
-        // ... (Your event handlers) ...
         browseButton.addActionListener(e -> { /* ... */ });
         browseOutputButton.addActionListener(e -> { /* ... */ });
         convertButton.addActionListener(e -> { /* ... */ });
@@ -177,7 +172,7 @@ public class main_frame_helper {
         JLabel status_label = new JLabel("Frida Availability Status:");
         JLabel status_dot = new JLabel("*");
         status_dot.setFont(new Font("SansSerif", Font.BOLD, 10));
-        status_dot.setForeground(Color.GRAY);
+        status_dot.setForeground(app_theme.muted());
 
         new Thread(() -> {
             // Do not auto-run while the app is still loading UI assets
@@ -196,7 +191,7 @@ public class main_frame_helper {
                     status_dot.setForeground(app_theme.good());
                     status_dot.setToolTipText("Frida found in PATH.");
                 } else {
-                    status_dot.setForeground(Color.RED);
+                    status_dot.setForeground(app_theme.bad());
                     status_dot.setToolTipText("Frida not found.");
                 }
             });
@@ -361,7 +356,7 @@ public class main_frame_helper {
         pid_label = new JLabel(" PID : - ");
         pid_label.setFont(new Font("Monospaced", Font.BOLD, 12));
         pid_label.setForeground(app_theme.brand2());
-        pid_label.setBorder(BorderFactory.createLineBorder(Color.LIGHT_GRAY));
+        pid_label.setBorder(BorderFactory.createLineBorder(app_theme.accentBorder()));
         pid_label.setOpaque(true);
         pid_label.setBackground(app_theme.cardBg());
 
@@ -585,7 +580,7 @@ public class main_frame_helper {
 
         JLabel descLabel = new JLabel("Install multiple APK files to connected Android device");
         descLabel.setFont(new Font("Segoe UI", Font.PLAIN, 11));
-        descLabel.setForeground(Color.DARK_GRAY);
+        descLabel.setForeground(app_theme.muted());
         gbc.gridy = 1; gbc.insets = new Insets(0, 8, 15, 8);
         contentPanel.add(descLabel, gbc);
 
@@ -842,12 +837,12 @@ public class main_frame_helper {
                                     successCount + " successful, " + failCount + " failed", "result");
                         } else {
                             statusLabel.setText("Status: Installation stopped");
-                            statusLabel.setForeground(Color.RED);
+                            statusLabel.setForeground(app_theme.bad());
                             appendToLog("Batch installation stopped by user", "warning");
                         }
                     } catch (ExecutionException ex) {
                         statusLabel.setText("Status: Installation failed");
-                        statusLabel.setForeground(Color.RED);
+                        statusLabel.setForeground(app_theme.bad());
                         appendToLog("Fatal error during installation: " +
                                 ex.getCause().getMessage(), "error");
                         JOptionPane.showMessageDialog(mainPanel,
@@ -856,7 +851,7 @@ public class main_frame_helper {
                                 JOptionPane.ERROR_MESSAGE);
                     } catch (InterruptedException ex) {
                         statusLabel.setText("Status: Installation interrupted");
-                        statusLabel.setForeground(Color.ORANGE);
+                        statusLabel.setForeground(app_theme.warn());
                         appendToLog("Installation interrupted", "warning");
                     } finally {
                         // Reset UI
@@ -923,7 +918,7 @@ public class main_frame_helper {
 
     private static JLabel createStatusDot(boolean available) {
 
-        Color color = available ? Color.GREEN.darker() : Color.RED;
+        Color color = available ? app_theme.good() : app_theme.bad();
 
         Icon dotIcon = new Icon() {
             private final int SIZE = 10;
@@ -959,7 +954,7 @@ public class main_frame_helper {
     public static JLabel createStatusDot() {
         JLabel dot = new JLabel("\u2022"); // Unicode bullet
         dot.setFont(new Font("SansSerif", Font.BOLD, 24));
-        dot.setForeground(Color.GRAY);
+        dot.setForeground(app_theme.muted());
         dot.setOpaque(false);
         return dot;
     }

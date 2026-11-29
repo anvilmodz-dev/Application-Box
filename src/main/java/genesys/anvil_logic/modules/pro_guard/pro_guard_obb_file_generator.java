@@ -144,7 +144,7 @@ public class pro_guard_obb_file_generator {
                         @Override
                         protected Void doInBackground() throws Exception {
 
-                            // --- FIX: Move core generation loop here to access publish() ---
+                            // Core generation loop; publishes progress from here.
 
                             // List to hold all generated strings for batch writing (Performance Improvement)
                             List<String> allStringsToWrite = new ArrayList<>();

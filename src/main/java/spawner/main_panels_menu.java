@@ -137,10 +137,8 @@ public class main_panels_menu {
                         + (running > 0 ? "  |  " + running + " task" + (running == 1 ? "" : "s") + " running" : ""));
             }
             if (settingsBtn != null) {
-                settingsBtn.setText("settings".equals(main_frame.activeCard()) ? "Close" : "Settings");
-                settingsBtn.setToolTipText("settings".equals(main_frame.activeCard())
-                        ? "Close settings and return to panels"
-                        : "Open settings (replaces panels area)");
+                settingsBtn.setText("Settings");
+                settingsBtn.setToolTipText("Open settings (replaces panels area)");
             }
             paintActive(settingsBtn, "settings".equals(main_frame.activeCard()));
             paintActive(tasksBtn, "tasks".equals(main_frame.activeCard()));

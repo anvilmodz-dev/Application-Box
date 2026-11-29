@@ -2,9 +2,10 @@ package genesys.anvil_logic.activities;
 
 import com.formdev.flatlaf.FlatClientProperties;
 import genesys.dependencies.ensure_my_tools_exist;
-import genesys.anvil_logic.modules.harness.harness_provider_config;
-import genesys.anvil_logic.modules.harness.harness_provider_store;
-import genesys.anvil_logic.modules.harness.harness_api_client;
+import genesys.anvil_logic.agent.owlcat_provider_catalog;
+import genesys.anvil_logic.agent.owlcat_provider_config;
+import genesys.anvil_logic.agent.owlcat_provider_store;
+import genesys.anvil_logic.agent.owlcat_api_connections;
 import genesys.memory.local_storage;
 import spawner.main_frame;
 
@@ -53,8 +54,8 @@ import static spawner.main_frame.cacheManager;
 /**
  * Full-screen settings area shown in place of the panels area when the
  * toolbox SETTINGS button is toggled. Rebuilt fresh on every show so all
- * tables reflect current state. Sections: Appearance, Manage Keys, Manage
- * Caches, Tools, Workspace, Community.
+ * tables reflect current state. Sections: Appearance, AI and Access Keys, Manage
+ * Caches, Tools, Workspace, Links.
  *
  * All custom painting resolves colors from spawner.app_theme at paint time,
  * so every widget follows the active flatlaf theme without a rebuild.
@@ -65,16 +66,12 @@ public class settings_activity {
     private static final Logger log = Logger.getLogger(settings_activity.class.getName());
 
     private static final String[] sections = {
-            "Appearance", "Manage Keys", "Manage Caches", "Tools", "Workspace", "Community"
+            "Appearance", "AI and Access Keys", "Manage Caches", "Tools", "Workspace", "Links"
     };
     private static final String[] workspace_folders = {"Decompiled", "Compiled", "Extracted", "Resources", "Logs"};
     private static final String[] provider_columns = {"Provider", "Base URL", "Key", "Models", "Enabled"};
-    private static final String[][] provider_presets = {
-            {"Groq", "https://api.groq.com/openai/v1"},
-            {"OpenRouter", "https://openrouter.ai/api/v1"},
-            {"DeepSeek", "https://api.deepseek.com/v1"},
-            {"Gemini", "https://generativelanguage.googleapis.com/v1beta"}
-    };
+    /** Shared by OwlCat chat, OwlCat Video and every AI feature. */
+    private static final String[][] provider_presets = owlcat_provider_catalog.PRESETS;
     private static final String cache_file_name = "anvil_memory_cache.dat";
     private static final String font_ui = "Segoe UI";
     private static final String font_mono = "Consolas";
@@ -108,7 +105,7 @@ public class settings_activity {
         content.add(wrap_scroll(safe_build(sections[2], settings_activity::build_caches)), sections[2]);
         content.add(wrap_scroll(safe_build(sections[3], settings_activity::build_tools)), sections[3]);
         content.add(wrap_scroll(safe_build(sections[4], settings_activity::build_workspace)), sections[4]);
-        content.add(wrap_scroll(safe_build(sections[5], settings_activity::build_community)), sections[5]);
+        content.add(wrap_scroll(safe_build(sections[5], settings_activity::build_links)), sections[5]);
 
         nav.addListSelectionListener(e -> {
             if (!e.getValueIsAdjusting() && nav.getSelectedValue() != null) {
@@ -757,7 +754,7 @@ public class settings_activity {
 
     /** Mirrors the provider store for one table so every view shares identical row logic. */
     private static final class provider_state {
-        final List<harness_provider_config> all = new ArrayList<>();
+        final List<owlcat_provider_config> all = new ArrayList<>();
         final DefaultTableModel model;
 
         provider_state() {
@@ -770,13 +767,16 @@ public class settings_activity {
         void reload() {
             all.clear();
             try {
-                List<harness_provider_config> loaded = harness_provider_store.all();
+                // Read from disk every time so providers added by OwlCat Agent
+                // chat (same file, different in-memory store) show up here.
+                owlcat_provider_store.load();
+                List<owlcat_provider_config> loaded = owlcat_provider_store.all();
                 if (loaded != null) all.addAll(loaded);
             } catch (Exception ex) {
                 log_error("Provider store load failed", ex);
             }
             model.setRowCount(0);
-            for (harness_provider_config c : all) {
+            for (owlcat_provider_config c : all) {
                 try {
                     model.addRow(to_row(c));
                 } catch (Exception ex) {
@@ -786,20 +786,20 @@ public class settings_activity {
             log.info("providers loaded: " + all.size());
         }
 
-        static Object[] to_row(harness_provider_config c) {
+        static Object[] to_row(owlcat_provider_config c) {
             return new Object[]{
                     c.label, c.base_url, c.key_preview(),
                     c.cached_models != null ? c.cached_models.size() : 0,
                     c.is_enabled() ? "yes" : "no"};
         }
 
-        harness_provider_config at(int row) {
+        owlcat_provider_config at(int row) {
             return row >= 0 && row < all.size() ? all.get(row) : null;
         }
 
         String summary() {
             int enabled = 0, keyed = 0;
-            for (harness_provider_config c : all) {
+            for (owlcat_provider_config c : all) {
                 if (c.is_enabled()) enabled++;
                 if (c.has_key()) keyed++;
             }
@@ -807,25 +807,25 @@ public class settings_activity {
                     + "  " + dot + "  " + enabled + " enabled  " + dot + "  " + keyed + " with key";
         }
 
-        void add(harness_provider_config c) {
+        void add(owlcat_provider_config c) {
             all.add(c);
             model.addRow(to_row(c));
         }
 
         void refresh_row(int row) {
-            harness_provider_config c = at(row);
+            owlcat_provider_config c = at(row);
             if (c == null) return;
             Object[] v = to_row(c);
             for (int i = 0; i < v.length; i++) model.setValueAt(v[i], row, i);
         }
 
         void toggle(int row) {
-            harness_provider_config c = at(row);
+            owlcat_provider_config c = at(row);
             if (c == null) return;
             boolean previous = c.is_enabled();
             try {
                 c.enabled = !previous;
-                harness_provider_store.upsert(c);
+                owlcat_provider_store.upsert(c);
                 model.setValueAt(c.is_enabled() ? "yes" : "no", row, 4);
                 log_ui("Provider " + c.label + " " + (c.is_enabled() ? "enabled" : "disabled") + ".", "info");
             } catch (Exception ex) {
@@ -835,14 +835,14 @@ public class settings_activity {
         }
 
         void remove_key(Component parent, int row) {
-            harness_provider_config c = at(row);
+            owlcat_provider_config c = at(row);
             if (c == null) return;
             int ok = JOptionPane.showConfirmDialog(parent, "Remove the stored API key from \"" + c.label + "\"?",
                     "Remove Key", JOptionPane.YES_NO_OPTION, JOptionPane.WARNING_MESSAGE);
             if (ok != JOptionPane.YES_OPTION) return;
             try {
                 c.set_api_key("");
-                harness_provider_store.upsert(c);
+                owlcat_provider_store.upsert(c);
                 model.setValueAt(c.key_preview(), row, 2);
                 log_ui("API key removed from " + c.label + ".", "warning");
             } catch (Exception ex) {
@@ -851,13 +851,13 @@ public class settings_activity {
         }
 
         void delete(Component parent, int row) {
-            harness_provider_config c = at(row);
+            owlcat_provider_config c = at(row);
             if (c == null) return;
             int ok = JOptionPane.showConfirmDialog(parent, "Delete provider \"" + c.label + "\"?",
                     "Delete Provider", JOptionPane.YES_NO_OPTION, JOptionPane.WARNING_MESSAGE);
             if (ok != JOptionPane.YES_OPTION) return;
             try {
-                harness_provider_store.delete(c.id);
+                owlcat_provider_store.delete(c.id);
                 all.remove(row);
                 model.removeRow(row);
                 log_ui("Provider " + c.label + " deleted.", "warning");
@@ -947,7 +947,7 @@ public class settings_activity {
     // ===================== Manage Keys =====================
 
     private static JComponent build_keys() {
-        JPanel p = section("Manage Keys", "Secrets are shown masked. Full key entry lives in each feature panel.");
+        JPanel p = section("AI and Access Keys", "Read-only overview. Keys are entered in one place: AI API Settings.");
 
         // --- application access ---
         p.add(sub_heading("Application access"));
@@ -961,47 +961,22 @@ public class settings_activity {
         }));
         p.add(info_row("Application unlock", access_value, clear_access));
 
-        // --- ai providers ---
+        // --- ai providers (read-only; editing happens in AI API Settings) ---
         p.add(sub_heading("OwlCat AI providers"));
         provider_state state = new provider_state();
-        themed_table table = build_provider_table(state.model, 30,
-                "No providers yet. Use Manage API Keys to add one.");
-
+        themed_table table = build_provider_table(state.model, 30, "No providers yet. Open AI API Settings to add one.");
         JLabel summary = themed_label(state.summary(), ui_font(Font.PLAIN, 11), true);
-        JButton open_owl = outline("Add Key in OwlCat Agent");
-        open_owl.setToolTipText("Opens the OwlCat Agent panel (Setup > + Add Provider) to paste a new key");
-        open_owl.addActionListener(safe("open owlcat panel", () -> {
-            main_frame.ensurePanelVisible("OwlCat Agent");
-            main_frame.setSettingsVisible(false);
+
+        JButton open_settings = primary("Open AI API Settings");
+        open_settings.setToolTipText("Add providers, edit keys, verify access - the single place that owns AI credentials");
+        open_settings.addActionListener(safe("open ai api settings", () -> {
+            show_manage_api_keys_dialog(p, state::reload);
+            state.reload();
+            summary.setText(state.summary());
         }));
-        JButton manage_keys = primary("Manage API Keys");
-        manage_keys.setToolTipText("Centralized API key management for all AI features (OwlCat, Grok, etc.)");
-        manage_keys.addActionListener(safe("open manage api keys", () -> show_manage_api_keys_dialog(p, state::reload)));
-        p.add(button_bar(new Component[]{summary}, new Component[]{open_owl, manage_keys}));
+        p.add(button_bar(new Component[]{summary}, new Component[]{open_settings}));
         p.add(Box.createVerticalStrut(4));
         p.add(growing_scroll(table, 170));
-
-        JButton toggle = outline("Enable / Disable");
-        toggle.setToolTipText("Flip the selected provider on or off");
-        toggle.addActionListener(safe("toggle provider", () -> state.toggle(table.getSelectedRow())));
-        JButton clear_key = outline("Remove Key");
-        clear_key.setToolTipText("Erase the stored API key of the selected provider");
-        clear_key.addActionListener(safe("remove provider key", () -> state.remove_key(p, table.getSelectedRow())));
-        JButton delete = danger("Delete Provider");
-        delete.addActionListener(safe("delete provider", () -> state.delete(p, table.getSelectedRow())));
-        p.add(button_bar(new Component[]{toggle, clear_key}, new Component[]{delete}));
-
-        JButton[] needs_selection = {toggle, clear_key, delete};
-        Runnable sync = () -> {
-            boolean has = table.getSelectedRow() >= 0;
-            for (JButton b : needs_selection) b.setEnabled(has);
-        };
-        table.getSelectionModel().addListSelectionListener(e -> { if (!e.getValueIsAdjusting()) sync.run(); });
-        state.model.addTableModelListener(e -> {
-            summary.setText(state.summary());
-            sync.run();
-        });
-        sync.run();
 
         // --- discord wiper ---
         p.add(sub_heading("Discord wiper"));
@@ -1432,12 +1407,12 @@ public class settings_activity {
         return p;
     }
 
-    // ===================== Community =====================
+    // ===================== Links =====================
 
-    private static JComponent build_community() {
-        JPanel p = section("Community", "KIT is built by and for the anvil community.");
+    private static JComponent build_links() {
+        JPanel p = section("Links", "Support, source and credits.");
 
-        JLabel intro = new JLabel("<html>Questions, keys, feature requests and release news all live in the Discord.</html>");
+        JLabel intro = new JLabel("<html>Questions, feature requests and updates.</html>");
         intro.setFont(ui_font(Font.PLAIN, 12));
         intro.setForeground(spawner.app_theme.text());
         intro.setAlignmentX(Component.LEFT_ALIGNMENT);
@@ -1455,13 +1430,6 @@ public class settings_activity {
         credits.addActionListener(safe("show credits", main_frame::showCredits));
 
         p.add(row(discord, source, credits));
-
-        JLabel url = new JLabel(genesys.constants.DISCORD_URL);
-        url.setFont(mono_font(11));
-        url.setForeground(spawner.app_theme.brand2());
-        url.setAlignmentX(Component.LEFT_ALIGNMENT);
-        p.add(Box.createVerticalStrut(4));
-        p.add(url);
         return p;
     }
 
@@ -1499,9 +1467,9 @@ public class settings_activity {
      * Centralized API key management dialog for all AI providers.
      * Used by OwlCat Agent, Grok console features, WiFi Grok Vulns, etc.
      */
-    private static void show_manage_api_keys_dialog(Component parent, Runnable on_close) {
+    public static void show_manage_api_keys_dialog(Component parent, Runnable on_close) {
         Window owner = SwingUtilities.getWindowAncestor(parent);
-        JDialog dialog = new JDialog(owner, "Manage API Keys", Dialog.ModalityType.APPLICATION_MODAL);
+        JDialog dialog = new JDialog(owner, "AI API Settings", Dialog.ModalityType.APPLICATION_MODAL);
         dialog.setDefaultCloseOperation(JDialog.DISPOSE_ON_CLOSE);
         dialog.setResizable(true);
 
@@ -1516,8 +1484,8 @@ public class settings_activity {
         JPanel titles = new JPanel();
         titles.setLayout(new BoxLayout(titles, BoxLayout.Y_AXIS));
         titles.setOpaque(false);
-        JLabel title = themed_label("AI Provider API Keys", ui_font(Font.BOLD, 16), false);
-        JLabel subtitle = themed_label("Centralized key management for OwlCat, Grok and every other AI feature.",
+        JLabel title = themed_label("AI API Settings", ui_font(Font.BOLD, 16), false);
+        JLabel subtitle = themed_label("The one place that owns provider keys for OwlCat, OwlCat Video, Grok helpers and every AI feature.",
                 ui_font(Font.PLAIN, 12), true);
         title.setAlignmentX(Component.LEFT_ALIGNMENT);
         subtitle.setAlignmentX(Component.LEFT_ALIGNMENT);
@@ -1537,11 +1505,11 @@ public class settings_activity {
         main.add(scroll, BorderLayout.CENTER);
 
         // actions
-        JButton add_btn = primary("Add Provider");
-        add_btn.setToolTipText("Add a new AI provider (Groq, OpenRouter, DeepSeek, Gemini, custom)");
+        JButton add_btn = primary("Add provider");
+        add_btn.setToolTipText("Add a new AI provider (NVIDIA NIM, AgentRouter, Google Gemini, FreeLLMAPI, TokenRaa, custom)");
         add_btn.addActionListener(safe("add provider", () -> provider_form_dialog(dialog, state, -1)));
 
-        JButton edit_btn = outline("Edit Key");
+        JButton edit_btn = outline("Edit provider");
         edit_btn.setToolTipText("Edit the selected provider's API key and settings (double-click a row)");
         edit_btn.addActionListener(safe("edit provider", () -> provider_form_dialog(dialog, state, table.getSelectedRow())));
 
@@ -1555,10 +1523,26 @@ public class settings_activity {
         JButton delete_btn = danger("Delete Provider");
         delete_btn.addActionListener(safe("delete provider", () -> state.delete(dialog, table.getSelectedRow())));
 
+        JButton import_btn = outline("Import JSON...");
+        import_btn.setToolTipText("Import providers from a providers.json, opencode auth file or MCP-style key map");
+        import_btn.addActionListener(safe("import providers", () -> {
+            JFileChooser fc = local_storage.chooser("", JFileChooser.FILES_ONLY, "Import providers JSON");
+            if (fc.showOpenDialog(dialog) != JFileChooser.APPROVE_OPTION) return;
+            try {
+                String json = java.nio.file.Files.readString(fc.getSelectedFile().toPath(), java.nio.charset.StandardCharsets.UTF_8);
+                String result = owlcat_provider_store.importJson(json);
+                state.reload();
+                log_ui("Import: " + result, result.toLowerCase(Locale.ROOT).contains("imported") ? "result" : "warning");
+            } catch (Exception ex) {
+                log_error("Provider import failed", ex);
+                show_error(dialog, "Import failed: " + ex.getMessage());
+            }
+        }));
+
         JButton close_btn = outline("Close");
         close_btn.addActionListener(e -> dialog.dispose());
 
-        main.add(button_bar(new Component[]{add_btn, edit_btn, test_btn, toggle_btn},
+        main.add(button_bar(new Component[]{add_btn, edit_btn, test_btn, toggle_btn, import_btn},
                 new Component[]{delete_btn, close_btn}), BorderLayout.SOUTH);
 
         JButton[] needs_selection = {edit_btn, test_btn, toggle_btn, delete_btn};
@@ -1610,7 +1594,7 @@ public class settings_activity {
     /** Add (edit_row = -1) or edit a provider through one shared form. */
     private static void provider_form_dialog(Window owner, provider_state state, int edit_row) {
         final boolean editing = edit_row >= 0;
-        final harness_provider_config existing = editing ? state.at(edit_row) : null;
+        final owlcat_provider_config existing = editing ? state.at(edit_row) : null;
         if (editing && existing == null) {
             log_ui("Edit requested without a valid selection (row " + edit_row + ").", "warning");
             return;
@@ -1645,21 +1629,27 @@ public class settings_activity {
                 editing ? "Leave blank to keep the current key" : "Paste your API key");
 
         if (!editing) {
-            String[] items = new String[provider_presets.length + 1];
+            String[] items = new String[provider_presets.length];
             for (int i = 0; i < provider_presets.length; i++) {
-                items[i] = provider_presets[i][0] + "  (" + provider_presets[i][1] + ")";
+                String preset_url = provider_presets[i][1];
+                String note = owlcat_provider_catalog.noteAt(i);
+                items[i] = provider_presets[i][0]
+                        + (preset_url == null || preset_url.isEmpty()
+                                ? "  - " + note
+                                : "  (" + preset_url + ")");
             }
-            items[provider_presets.length] = "Custom";
             JComboBox<String> preset_box = new JComboBox<>(items);
+            preset_box.setToolTipText("NVIDIA NIM, AgentRouter, Google Gemini, FreeLLMAPI, TokenRaa and more");
             preset_box.addActionListener(e -> run_safe("provider preset select", () -> {
                 int idx = preset_box.getSelectedIndex();
                 if (idx >= 0 && idx < provider_presets.length) {
+                    String preset_url = provider_presets[idx][1];
                     label_field.setText(provider_presets[idx][0]);
-                    url_field.setText(provider_presets[idx][1]);
-                    log.info("preset selected: " + provider_presets[idx][0] + " -> " + provider_presets[idx][1]);
-                } else {
-                    label_field.setText("");
-                    url_field.setText("");
+                    url_field.setText(preset_url == null ? "" : preset_url);
+                    if (preset_url == null || preset_url.trim().isEmpty()) {
+                        url_field.requestFocusInWindow();
+                    }
+                    log.info("preset selected: " + provider_presets[idx][0] + " -> " + preset_url);
                 }
             }));
             label_field.setText(provider_presets[0][0]);
@@ -1712,16 +1702,16 @@ public class settings_activity {
                 existing.base_url = url;
                 if (!key.isEmpty()) existing.set_api_key(key);
                 existing.enabled = enabled_box.isSelected();
-                harness_provider_store.upsert(existing);
+                owlcat_provider_store.upsert(existing);
                 state.refresh_row(edit_row);
                 log_ui("Updated provider: " + label, "result");
             } else {
-                harness_provider_config c = new harness_provider_config();
+                owlcat_provider_config c = new owlcat_provider_config();
                 c.label = label;
                 c.base_url = url;
                 c.set_api_key(key);
                 c.enabled = enabled_box.isSelected();
-                harness_provider_store.upsert(c);
+                owlcat_provider_store.upsert(c);
                 state.add(c);
                 log_ui("Added provider: " + label, "result");
             }
@@ -1737,7 +1727,7 @@ public class settings_activity {
     }
 
     private static void test_provider_key(Window owner, provider_state state, int row) {
-        harness_provider_config c = state.at(row);
+        owlcat_provider_config c = state.at(row);
         if (c == null) {
             log_ui("Verify requested without a valid selection (row " + row + ").", "warning");
             return;
@@ -1783,15 +1773,15 @@ public class settings_activity {
 
         Thread worker = new Thread(() -> {
             try {
-                harness_provider_store.load(); // ensure up to date
-                List<String> models = harness_api_client.listModels(c);
+                owlcat_provider_store.load(); // ensure up to date
+                List<String> models = owlcat_api_connections.listModels(c);
                 if (models != null && !models.isEmpty()) {
                     final int cnt = models.size();
                     final String msg = "Verified " + c.label + " - " + cnt + " models available";
                     c.cached_models = models;
                     c.model_count = cnt;
                     c.last_verified_ms = System.currentTimeMillis();
-                    harness_provider_store.upsert(c);
+                    owlcat_provider_store.upsert(c);
                     log.info("verify ok: provider=" + c.label + " models=" + cnt);
                     SwingUtilities.invokeLater(() -> {
                         status.setText(msg);

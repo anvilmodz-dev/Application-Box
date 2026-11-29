@@ -341,6 +341,17 @@ public class ensure_my_tools_exist {
                 "Drop yt-dlp(.exe) into Resources/media_tools/ (github.com/yt-dlp/yt-dlp/releases)");
     }
 
+    // ===================== Search =====================
+
+    public static ToolStatus checkRipgrep() {
+        File f = firstExistingResource("rg.exe", "rg");
+        boolean ok = f != null;
+        String path = ok ? f.getAbsolutePath() : probeOnPath("rg");
+        if (!ok && path != null) ok = true;
+        return new ToolStatus("ripgrep (rg)", "Search", false, ok, ok ? path : "",
+                "Drop rg(.exe) into Resources/search/ (github.com/BurntSushi/ripgrep/releases)");
+    }
+
     // ===================== Runtimes =====================
 
     public static ToolStatus checkJava() {
@@ -381,7 +392,7 @@ public class ensure_my_tools_exist {
     // ===================== Editors =====================
 
     /**
-     * Legacy entry point (kept for compatibility). Non-launching: checks
+     * Compatibility entry point. Non-launching: checks
      * standard install paths + PATH lookup, never starts the editor.
      */
     public static boolean isNotepadPlusPlusAvailable() {
@@ -488,6 +499,7 @@ public class ensure_my_tools_exist {
         out.add(checkFridaPs());
         out.add(checkFfmpeg());
         out.add(checkYtDlp());
+        out.add(checkRipgrep());
         out.add(checkPython());
         out.add(checkPip());
         out.add(checkNode());
@@ -518,6 +530,7 @@ public class ensure_my_tools_exist {
     public static boolean isSevenZipAvailable() { return checkSevenZip().found; }
     public static boolean isFfmpegAvailable() { return checkFfmpeg().found; }
     public static boolean isYtDlpAvailable() { return checkYtDlp().found; }
+    public static boolean isRipgrepAvailable() { return checkRipgrep().found; }
     public static boolean isFridaAvailable() { return checkFrida().found; }
     public static boolean isPythonAvailable() { return checkPython().found; }
 

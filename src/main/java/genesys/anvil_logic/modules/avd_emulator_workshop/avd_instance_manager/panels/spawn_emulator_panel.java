@@ -262,8 +262,6 @@ public class spawn_emulator_panel {
         return spawner.app_theme.blend(spawner.app_theme.cardBg(), Color.BLACK, 0.15f);
     }
 
-    // (cardBg()/uiText()/blend() moved to spawner.app_theme)
-
     private static class TrackWidthPanel extends JPanel implements Scrollable {
         TrackWidthPanel(LayoutManager layout) {
             super(layout);
@@ -1503,8 +1501,8 @@ public class spawn_emulator_panel {
             sb.append("-feature Vulkan,GLDirectMem ");
         } else if (gpu != null && !gpu.toString().trim().isEmpty()) {
             String g = gpu.toString().trim();
-            // Consistency fix: never force "-gpu host" on a weak host; config.ini tune
-            // writes auto there, so the CLI must match instead of overriding it.
+            // Never force "-gpu host" on a weak host: config.ini writes auto there,
+            // so the CLI matches that instead of overriding it.
             if ("host".equals(g) && isWeakHostForLaunch()) g = "auto";
             sb.append("-gpu ").append(g).append(" ");
         }
@@ -1524,10 +1522,10 @@ public class spawn_emulator_panel {
     }
 
     /**
-     * Migrates a legacy compiled args string (combos + extra text, previously persisted whole
-     * into the cache) back into clean raw user text: managed flags are applied onto the
-     * combos/checkboxes once (first occurrence wins) and every managed group is stripped from
-     * the returned value so it no longer re-appends on the next build.
+     * Converts an older saved args string (combos + extra text stored as one value in
+     * the cache) back into clean raw user text: managed flags are applied onto the
+     * combos/checkboxes once (first occurrence wins) and every managed group is stripped
+     * from the returned value so the next build does not append them twice.
      */
     private static String cleanExtraArgsLegacy(String saved) {
         if (saved == null || saved.trim().isEmpty()) return "";
