@@ -1,6 +1,6 @@
-# A.R.E.K ANDROID REVERSE ENGINEERING KIT (formally Application Box)
+#ANDROID REVERSE ENGINEERING KIT ( A.R.E.K )
 
-**Windows Android Reverse Engineering Kit**
+**Android Reverse Engineering Kit**
 
 AREK is an open-source desktop toolkit for Android reverse engineering: APK
 decompiler, APK rebuild, smali injector, JNI injector, .so injector, APK signer,
