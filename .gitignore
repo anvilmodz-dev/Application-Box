@@ -70,3 +70,7 @@ Thumbs.db
 ehthumbs.db
 Desktop.ini
 $RECYCLE.BIN/
+
+### Agent instructions (local only, never commit) ###
+AGENTS.md
+AGENT_MEMORY.md
