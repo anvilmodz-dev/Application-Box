@@ -1,8 +1,6 @@
-#ANDROID REVERSE ENGINEERING KIT ( A.R.E.K )
+# ANDROID REVERSE ENGINEERING KIT
 
-**Android Reverse Engineering Kit**
-
-AREK is an open-source desktop toolkit for Android reverse engineering: APK
+A.R.E.K is an open-source desktop toolkit for Android reverse engineering: APK
 decompiler, APK rebuild, smali injector, JNI injector, .so injector, APK signer,
 ad and protection scanning, device management, native instrumentation and media
 tooling, all in one JavaFX/Swing application.
@@ -19,12 +17,12 @@ This is a personal tool that grew from my own Android research and modding workf
 I'm publishing it because someone out there might need exactly this, and if it saves
 you a fraction of the time it took to assemble, it's worth sharing.
 
-Be aware that some parts may still be faulty or rough around the edges — this
+Some parts may still be faulty or rough around the edges — this
 is a tool that grew organically from a personal project, and not everything has
 been battle-tested on every device or APK. I'll keep updating and fixing things
 as I learn about issues. If something misbehaves, hit the Discord and tell me.
 
-**Disclaimer:** AREK is a wrapper that bundles and integrates many excellent
+**Disclaimer:** A.R.E.K is a wrapper that bundles and integrates many excellent
 open-source projects. I did not create the underlying tools — credit goes to
 their respective authors and maintainers:
 
