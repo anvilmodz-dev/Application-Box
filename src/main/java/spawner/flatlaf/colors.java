@@ -30,8 +30,6 @@ public class colors {
             new UIManager.LookAndFeelInfo("High Contrast",      "spawner.flatlaf.intellijthemes.FlatHighContrastIJTheme"),
 
             // ---- light ----
-            new UIManager.LookAndFeelInfo("Light Flat",         "spawner.flatlaf.intellijthemes.FlatLightFlatIJTheme"),
-            new UIManager.LookAndFeelInfo("Solarized Light",    "spawner.flatlaf.intellijthemes.FlatSolarizedLightIJTheme"),
             new UIManager.LookAndFeelInfo("Cyan Light",         "spawner.flatlaf.intellijthemes.FlatCyanLightIJTheme"),
             new UIManager.LookAndFeelInfo("Arc",                "spawner.flatlaf.intellijthemes.FlatArcIJTheme"),
             new UIManager.LookAndFeelInfo("Arc Orange",         "spawner.flatlaf.intellijthemes.FlatArcOrangeIJTheme"),

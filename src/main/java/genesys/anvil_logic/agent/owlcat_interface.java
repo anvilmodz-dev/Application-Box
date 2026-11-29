@@ -999,38 +999,54 @@ public final class owlcat_interface {
         } catch(Exception e){ owlcat_logger.warn("interface: countFiles failed " + e.getMessage()); return 0; }
     }
 
+    /** True while the provider combo is rebuilt; suppresses cache writes from its action events. */
+    private static boolean populatingProviders = false;
+
     private static void refreshProviderCombo() {
         if (providerCombo == null) return;
         Object prev = providerCombo.getSelectedItem();
         String prevId = prev instanceof owlcat_provider_config ? ((owlcat_provider_config)prev).id : null;
-        providerCombo.removeAllItems();
-        List<owlcat_provider_config> enabled = owlcat_provider_store.enabled();
-        List<owlcat_provider_config> all = owlcat_provider_store.all();
-        List<owlcat_provider_config> toShow = enabled.isEmpty() ? all : enabled;
-        for (owlcat_provider_config c : toShow) providerCombo.addItem(c);
-        if (providerCombo.getItemCount()==0) {
-            modelPickButton.setText("No provider - add in Setup");
-            selectedModelEntry = null;
-            currentProviderModels.clear();
-            return;
-        }
-        boolean restored = false;
-        if (prevId != null) {
-            for (int i=0;i<providerCombo.getItemCount();i++) {
-                if (providerCombo.getItemAt(i).id.equals(prevId)) { providerCombo.setSelectedIndex(i); restored=true; break; }
+        populatingProviders = true;
+        try {
+            providerCombo.removeAllItems();
+            List<owlcat_provider_config> enabled = owlcat_provider_store.enabled();
+            List<owlcat_provider_config> all = owlcat_provider_store.all();
+            List<owlcat_provider_config> toShow = enabled.isEmpty() ? all : enabled;
+            for (owlcat_provider_config c : toShow) providerCombo.addItem(c);
+            if (providerCombo.getItemCount() == 0) {
+                modelPickButton.setText("No provider - add in Setup");
+                selectedModelEntry = null;
+                currentProviderModels.clear();
+                return;
             }
-        }
-        if (!restored) {
-            String cachedProv = cacheManager()!=null? cacheManager().read_from_cache(owlcat_constants.CACHE_OWLCAT_PROVIDER):null;
-            if (cachedProv != null) {
-                for (int i=0;i<providerCombo.getItemCount();i++) if (providerCombo.getItemAt(i).id.equals(cachedProv)) { providerCombo.setSelectedIndex(i); restored=true; break; }
+            boolean restored = false;
+            if (prevId != null) {
+                for (int i = 0; i < providerCombo.getItemCount(); i++) {
+                    if (providerCombo.getItemAt(i).id.equals(prevId)) { providerCombo.setSelectedIndex(i); restored = true; break; }
+                }
             }
+            if (!restored) {
+                // Prefer the provider that owns the remembered model, then the remembered provider.
+                String rememberedProvider = null;
+                String rememberedKey = cacheManager() != null ? cacheManager().read_from_cache(owlcat_constants.CACHE_OWLCAT_MODEL_KEY) : null;
+                if (rememberedKey != null && rememberedKey.contains("::")) rememberedProvider = rememberedKey.substring(0, rememberedKey.indexOf("::"));
+                String cachedProv = rememberedProvider != null ? rememberedProvider
+                        : (cacheManager() != null ? cacheManager().read_from_cache(owlcat_constants.CACHE_OWLCAT_PROVIDER) : null);
+                if (cachedProv != null) {
+                    for (int i = 0; i < providerCombo.getItemCount(); i++) {
+                        if (providerCombo.getItemAt(i).id.equals(cachedProv)) { providerCombo.setSelectedIndex(i); restored = true; break; }
+                    }
+                }
+            }
+            if (!restored) providerCombo.setSelectedIndex(0);
+        } finally {
+            populatingProviders = false;
         }
-        if (!restored) providerCombo.setSelectedIndex(0);
         onProviderChanged();
     }
 
     private static void onProviderChanged() {
+        if (populatingProviders) return;
         owlcat_provider_config sel = (owlcat_provider_config) providerCombo.getSelectedItem();
         if (sel == null) {
             currentProviderModels.clear();
@@ -1072,6 +1088,9 @@ public final class owlcat_interface {
         cacheManager().write_to_cache(owlcat_constants.CACHE_OWLCAT_MODEL, e.modelId);
         cacheManager().write_to_cache(owlcat_constants.CACHE_OWLCAT_MODEL_KEY, modelKey(e));
         cacheManager().write_to_cache(owlcat_constants.CACHE_OWLCAT_PROVIDER, e.providerId);
+        // Flush now so the choice survives closing the chat right after picking a model.
+        cacheManager().flush();
+        owlcat_logger.debug("interface: remembered model " + modelKey(e));
     }
 
     private static void refreshCurrentProviderModels() {
@@ -1827,7 +1846,8 @@ public final class owlcat_interface {
             composerActionLayout.show(composerActionPanel, busy ? "stop" : "send");
         if (chatInput!=null) chatInput.setEnabled(!busy);
         if (thinkingOverlay != null) {
-            if (busy) {
+            boolean animate = busy && genesys.tools.utility_tools.areAnimationsEnabled();
+            if (animate) {
                 thinkingOverlay.showAnimation(owlcat_animations.thinking_mood.thinking);
             } else {
                 thinkingOverlay.hideAnimation();
@@ -1839,7 +1859,6 @@ public final class owlcat_interface {
             }
         }
     }
-
     /** True from the moment a prompt is dispatched until the run finishes. */
     private static final AtomicBoolean promptInFlight = new AtomicBoolean(false);
     /** Bumped by Stop / chat switch / clear so a waiting send can never fire late. */

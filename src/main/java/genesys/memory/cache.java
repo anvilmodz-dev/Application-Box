@@ -104,6 +104,15 @@ public class cache {
         }
     }
 
+    /** Writes every pending change to disk immediately (used for values that must survive a quick exit). */
+    public synchronized void flush() {
+        if (flushTimer != null && flushTimer.isRunning()) {
+            flushTimer.stop();
+            flushTimer = null;
+        }
+        saveCacheToFile();
+    }
+
     // Save the cache to the file
     private void saveCacheToFile() {
         try (ObjectOutputStream oos = new ObjectOutputStream(new FileOutputStream(cacheFile))) {

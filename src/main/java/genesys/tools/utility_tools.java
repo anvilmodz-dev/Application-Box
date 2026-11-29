@@ -31,24 +31,39 @@ public class utility_tools {
     ///
     ///
 
+    /** The theme used before the user picks one: Hiberbee Dark. */
+    public static UIManager.LookAndFeelInfo defaultTheme() {
+        for (UIManager.LookAndFeelInfo cand : flatlaf_themes) {
+            if (cand.getName().toLowerCase(java.util.Locale.ROOT).contains("hiberbee")) return cand;
+        }
+        return flatlaf_themes[0];
+    }
+
     public static void cycle_flatlaf_theme() {
 
         try {
 
-            // Honor the theme picked in Settings (persisted as ui_theme), else default to [0].
-            String savedClass = null;
+            UIManager.LookAndFeelInfo info = defaultTheme();
+            boolean migrated = false;
             try {
                 if (spawner.main_frame.cacheManager != null) {
-                    savedClass = spawner.main_frame.cacheManager.read_from_cache("ui_theme");
+                    // One-time switch of previously-defaulted installs to Hiberbee Dark.
+                    migrated = "1".equals(spawner.main_frame.cacheManager.read_from_cache("ui_default_theme_v2"));
+                    if (!migrated) {
+                        spawner.main_frame.cacheManager.write_to_cache("ui_theme", info.getClassName());
+                        spawner.main_frame.cacheManager.write_to_cache("ui_default_theme_v2", "1");
+                        spawner.main_frame.cacheManager.flush();
+                    } else {
+                        String savedClass = spawner.main_frame.cacheManager.read_from_cache("ui_theme");
+                        if (savedClass != null && !savedClass.trim().isEmpty()) {
+                            for (UIManager.LookAndFeelInfo cand : flatlaf_themes) {
+                                if (cand.getClassName().equals(savedClass.trim())) { info = cand; break; }
+                            }
+                        }
+                    }
                 }
             } catch (Exception ignored) {}
 
-            UIManager.LookAndFeelInfo info = flatlaf_themes[0];
-            if (savedClass != null && !savedClass.trim().isEmpty()) {
-                for (UIManager.LookAndFeelInfo cand : flatlaf_themes) {
-                    if (cand.getClassName().equals(savedClass.trim())) { info = cand; break; }
-                }
-            }
             UIManager.setLookAndFeel(info.getClassName());
 
             FlatLaf.updateUI();
@@ -207,11 +222,12 @@ public class utility_tools {
         }
     }
 
-    /** True when the user has not disabled animations in Settings. */
+    /** True when animations are enabled in Settings (on by default). */
     public static boolean areAnimationsEnabled() {
         try {
-            return spawner.main_frame.cacheManager == null
-                    || "true".equalsIgnoreCase(spawner.main_frame.cacheManager.read_from_cache("animations_enabled"));
+            if (spawner.main_frame.cacheManager == null) return true;
+            String v = spawner.main_frame.cacheManager.read_from_cache("animations_enabled");
+            return v == null || v.trim().isEmpty() || "true".equalsIgnoreCase(v.trim());
         } catch (Exception e) {
             return true;
         }

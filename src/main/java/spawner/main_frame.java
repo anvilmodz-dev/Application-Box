@@ -139,12 +139,17 @@ public class main_frame {
         title.setForeground(app_theme.brand());
         content.add(title, BorderLayout.NORTH);
 
-        loadingPixels = new pixel_loader();
-        loadingPixels.start();
-        JPanel centerWrap = new JPanel(new FlowLayout(FlowLayout.CENTER, 0, 8));
-        centerWrap.setOpaque(false);
-        centerWrap.add(loadingPixels);
-        content.add(centerWrap, BorderLayout.CENTER);
+        loadingPixels = null;
+        if (genesys.tools.utility_tools.areAnimationsEnabled()) {
+            loadingPixels = new pixel_loader();
+            loadingPixels.start();
+            JPanel centerWrap = new JPanel(new FlowLayout(FlowLayout.CENTER, 0, 8));
+            centerWrap.setOpaque(false);
+            centerWrap.add(loadingPixels);
+            content.add(centerWrap, BorderLayout.CENTER);
+        } else {
+            content.add(Box.createVerticalStrut(24), BorderLayout.CENTER);
+        }
 
         loadingStatusLabel = new JLabel("Loading modules...", SwingConstants.CENTER);
         loadingStatusLabel.setFont(new Font("Consolas", Font.PLAIN, 11));
@@ -201,6 +206,7 @@ public class main_frame {
         String defaultPath = local_storage.get_default_path();
         File newCache = new File(defaultPath, "anvil_memory_cache.dat");
         cacheManager = new cache(newCache.getAbsolutePath());
+        migratePanelVisibilityDefaults();
 
         try {
 
@@ -265,6 +271,30 @@ public class main_frame {
     }
 
     ///
+
+    /**
+     * Panels start hidden. This runs once per install: existing visibility flags
+     * are cleared so the first workspace view is empty and the PANELS menu is the
+     * way in. Later toggles are honoured normally.
+     */
+    private static void migratePanelVisibilityDefaults() {
+        if (cacheManager == null) return;
+        try {
+            if ("1".equals(cacheManager.read_from_cache("panels_default_hidden_v1"))) return;
+            int reset = 0;
+            for (String key : cacheManager.keys()) {
+                if (key != null && key.startsWith("PANEL_VISIBILITY_")) {
+                    cacheManager.write_to_cache(key, "false");
+                    reset++;
+                }
+            }
+            cacheManager.write_to_cache("panels_default_hidden_v1", "1");
+            cacheManager.flush();
+            System.out.println("[INFO] Panels start hidden (" + reset + " visibility flag(s) reset)");
+        } catch (Exception e) {
+            System.err.println("[WARN] Panel visibility defaults skipped: " + e.getMessage());
+        }
+    }
 
     public static void add_session_count() {
 
@@ -784,9 +814,11 @@ public class main_frame {
                 String cacheKey = "PANEL_VISIBILITY_" + name;
                 String cachedState = cacheManager.read_from_cache(cacheKey);
 
-                // If found in cache, use that state. If null (first run), default to true.
-                boolean isVisible = (cachedState == null) || Boolean.parseBoolean(cachedState);
+                // First run: every panel starts hidden; the visibility menu is the way in.
+                boolean isVisible = cachedState != null && Boolean.parseBoolean(cachedState);
                 wrapped.setVisible(isVisible);
+            } else {
+                wrapped.setVisible(false);
             }
 
             container.add(wrapped);

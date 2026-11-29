@@ -904,14 +904,19 @@ public class settings_activity {
         p.add(toggle_option("Sound effects (success, error, ADB connect, Screen Share, critical heap)",
                 "sound_enabled", "Sound effects"));
         p.add(Box.createVerticalStrut(4));
-        p.add(toggle_option("Animations (press effects, loader, critical heap volcano)",
-                "animations_enabled", "Animations"));
+        p.add(toggle_option("Animations (press effects, loader, thinking overlay, critical heap volcano)",
+                "animations_enabled", "Animations", true));
         return p;
     }
 
     private static JCheckBox toggle_option(String text, String cache_key, String log_name) {
+        return toggle_option(text, cache_key, log_name, false);
+    }
+
+    private static JCheckBox toggle_option(String text, String cache_key, String log_name, boolean default_on) {
         JCheckBox box = new JCheckBox(text);
-        box.setSelected("true".equalsIgnoreCase(cache_read(cache_key)));
+        String saved = cache_read(cache_key);
+        box.setSelected(saved == null || saved.trim().isEmpty() ? default_on : "true".equalsIgnoreCase(saved));
         box.setAlignmentX(Component.LEFT_ALIGNMENT);
         box.putClientProperty(spawner.app_theme.PROP_LABEL_KIND, spawner.app_theme.LABEL_TEXT);
         box.addItemListener(e -> run_safe(log_name + " toggle", () -> {
