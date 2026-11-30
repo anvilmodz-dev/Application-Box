@@ -1,6 +1,6 @@
-# ANDROID REVERSE ENGINEERING KIT
+# ANDROID REVERSE ENGINEERING KIT ()
 
-A.R.E.K is an open-source desktop toolkit for Android reverse engineering: APK
+A.R.E.K formerly application box was an open-source desktop toolkit for Android reverse engineering: APK
 decompiler, APK rebuild, smali injector, JNI injector, .so injector, APK signer,
 ad and protection scanning, device management, native instrumentation and media
 tooling, all in one JavaFX/Swing application.
