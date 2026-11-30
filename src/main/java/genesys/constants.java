@@ -11,7 +11,7 @@ public class constants {
     public static final String APP_NAME        = "A.R.E.K";
     public static final String APP_LONG_NAME   = "Android Reverse Engineering Kit";
     public static final String APP_TAGLINE     = "Android Reverse Engineering Kit";
-    public static final String APP_CREDIT      = "if buying isnt owning .....";
+    public static final String APP_CREDIT      = "the lizard people are here?";
     public static final String APP_VERSION     = "3.0";
 
     /** Discord invite (general channel / support). */

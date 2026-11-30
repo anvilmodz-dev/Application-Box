@@ -5,15 +5,13 @@ decompiler, APK rebuild, smali injector, JNI injector, .so injector, APK signer,
 ad and protection scanning, device management, native instrumentation and media
 tooling, all in one JavaFX/Swing application.
 
-if buying isnt owning .....
-
 [Discord: https://discord.gg/azHyaRSXX3](https://discord.gg/azHyaRSXX3)
 
 **Auth access code:** `654321`
 
 ## About
 
-This is a personal tool that grew from my own Android research and modding workflow.
+This was a personal tool that grew from my own Android research and modding workflow.
 I'm publishing it because someone out there might need exactly this, and if it saves
 you a fraction of the time it took to assemble, it's worth sharing.
 
@@ -64,6 +62,24 @@ for links and licence names.
 - **OwlCat AI** - bring-your-own-key assistant for analysis and batch scripting.
 - **Task Manager** - live process list with elapsed/CPU stats, end and restart.
 - **Credits** - every open-source dependency, licence and project link in-app.
+
+## Screenshots
+
+**Main window — workspace, queued APK targets and the shared console**
+
+![Main window with APK Tool](docs/screenshots/01-main-window-apk-tool.png)
+
+| OwlCat agent — thinking | OwlCat agent — finished answer |
+| --- | --- |
+| ![OwlCat thinking](docs/screenshots/02-owlcat-thinking.png) | ![OwlCat answer](docs/screenshots/03-owlcat-answer.png) |
+
+| Settings — workspace and environment folders | About — overview |
+| --- | --- |
+| ![Settings workspace](docs/screenshots/04-settings-workspace.png) | ![About overview](docs/screenshots/05-about-overview.png) |
+
+| About — feature cards | Panel manager, categorised |
+| --- | --- |
+| ![About features](docs/screenshots/06-about-features.png) | ![Panel manager](docs/screenshots/07-panel-manager.png) |
 
 ## What this combination is for
 
