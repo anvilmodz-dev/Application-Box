@@ -246,21 +246,3 @@ ui/                    icons and optional credits logos
 
 The resolver searches these folders recursively, so older installs that keep a
 binary in the old flat `Resources/` root keep working.
-
-## Workspace
-
-`ApkBox_Environment/` beside the JAR:
-
-```
-Decompiled/  Compiled/  Extracted/  Payloads/  Logs/  Resources/
-```
-
-## Links
-
-- Source: https://github.com/inksthedev/AREK
-- Issues and pull requests are welcome.
-
-## Privacy
-
-No telemetry is sent by default. Optional anonymous usage events contain only
-an action label and the app version - never a hostname, machine id or IP.
