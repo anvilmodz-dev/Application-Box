@@ -5,8 +5,6 @@ decompiler, APK rebuild, smali injector, JNI injector, .so injector, APK signer,
 ad and protection scanning, device management, native instrumentation and media
 tooling, all in one JavaFX/Swing application.
 
-[Discord: https://discord.gg/azHyaRSXX3](https://discord.gg/azHyaRSXX3)
-
 **Auth access code:** `654321`
 
 ## About
@@ -18,7 +16,7 @@ you a fraction of the time it took to assemble, it's worth sharing.
 Some parts may still be faulty or rough around the edges — this
 is a tool that grew organically from a personal project, and not everything has
 been battle-tested on every device or APK. I'll keep updating and fixing things
-as I learn about issues. If something misbehaves, hit the Discord and tell me.
+as I learn about issues. If something misbehaves, open an issue and tell me.
 
 **Disclaimer:** A.R.E.K is a wrapper that bundles and integrates many excellent
 open-source projects. I did not create the underlying tools — credit goes to
@@ -259,7 +257,6 @@ Decompiled/  Compiled/  Extracted/  Payloads/  Logs/  Resources/
 
 ## Links
 
-- Discord: https://discord.gg/azHyaRSXX3
 - Source: https://github.com/inksthedev/AREK
 - Issues and pull requests are welcome.
 
