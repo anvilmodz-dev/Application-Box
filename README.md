@@ -5,8 +5,6 @@ decompiler, APK rebuild, smali injector, JNI injector, .so injector, APK signer,
 ad and protection scanning, device management, native instrumentation and media
 tooling, all in one JavaFX/Swing application.
 
-**Auth access code:** `654321`
-
 ## About
 
 This was a personal tool that grew from my own Android research and modding workflow.
@@ -221,12 +219,21 @@ module, so text stays readable on every bundled theme (including light ones).
 
 ## Build
 
-Requirements: JDK 21 (Gradle 8.10 does not support running on JDK 24).
+Requirements: JDK 21 or later, JavaFX 21.0.2, Gradle 8.10.
 
 ```bat
 gradlew build
 gradlew run
 ```
+
+## License
+
+This project is licensed under the [MIT License](LICENSE).
+
+Bundled third-party tools (apktool, aapt2, zipalign, apksigner, ADB, scrcpy,
+Frida, FFmpeg, yt-dlp, apkeep, 7-Zip, FlatLaf, Gson, OkHttp, JavaFX, and
+others) remain under their own respective licenses — see the **CREDITS** view
+in the app for links and licence names.
 
 ## Bundled tools
 
