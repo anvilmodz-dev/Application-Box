@@ -903,7 +903,7 @@ public class bom_downloader {
                     SwingUtilities.invokeLater(() -> { bomProgressBar.setValue(95); bomProgressBar.setString("Signing..."); });
                     long signStart = System.currentTimeMillis();
 
-                    if (apktool_helper.run_apksigner(getResourcesHome(), alignedInput, signedFinal.getAbsolutePath())) {
+                    if (apktool_helper.run_apksigner(getResourcesHome(), alignedInput, signedFinal.getAbsolutePath(), false)) {
                         appendToLog(String.format("Signing took %.1fs", (System.currentTimeMillis() - signStart) / 1000.0));
 
                         // Cleanup intermediate files

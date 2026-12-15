@@ -385,7 +385,7 @@ public class mod_lib_so_injector {
             }
 
             appendToLog("Signing APK...", "debug");
-            if (!run_apksigner(resourcesPath, alignedPath, finalPath)) {
+            if (!run_apksigner(resourcesPath, alignedPath, finalPath, false)) {
                 appendToLog("Signing failed.", "error");
                 new File(unsignedPath).delete();
                 new File(alignedPath).delete();

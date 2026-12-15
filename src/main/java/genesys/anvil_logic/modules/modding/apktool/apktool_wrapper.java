@@ -58,6 +58,10 @@ public class apktool_wrapper {
     public static JCheckBox zipalignSignCheckbox;
     public static JCheckBox customKeystoreCheckbox;
     public static JTextField keystorePathField;
+    /** Live state of custom keystore toggle (synced by item listeners). Source of truth at signing time. */
+    public static volatile boolean customKeystoreEnabled = false;
+    /** Live keystore path (synced by focus/browse listeners). Source of truth at signing time. */
+    public static volatile String customKeystorePath = null;
 
     public static JButton scanBtn;
     private static JButton toggleDebugBtn;
@@ -147,6 +151,7 @@ public class apktool_wrapper {
         card.add(inner, BorderLayout.CENTER);
         return card;
     }
+
     // App icon header title for Modify APK (set by tryPreloadModifySection / loadIconPreview)
     private static JLabel appTitleLabel;
 
@@ -589,31 +594,31 @@ public class apktool_wrapper {
         });
         // Delegate toggleDebugBtn handling to app_scanner_panel - guard null
         if (toggleDebugBtn != null) {            toggleDebugBtn.addActionListener(e2 -> {
-                String modified;
-                String dir = what_to_recompile.getText().trim();
-                if (dir.isEmpty()) return;
-                try {
-                    File mf = new File(dir, "AndroidManifest.xml");
-                    if (!mf.exists()) { main_frame.appendToLog("Manifest not found.\n", "error"); return; }
-                    String content = new String(Files.readAllBytes(mf.toPath()));
-                    boolean isDebug = sauron_scanner.checkDebuggable(mf);
-                    if (isDebug) {
-                        modified = content.replaceFirst("android:debuggable=\"true\"", "android:debuggable=\"false\"");
-                        main_frame.appendToLog("Debugging DISABLED\n", "result");
-                    } else {
-                        if (content.contains("android:debuggable=\"false\"")) modified = content.replaceFirst("android:debuggable=\"false\"", "android:debuggable=\"true\"");
-                        else modified = content.replace("<application", "<application android:debuggable=\"true\"");
-                        main_frame.appendToLog("Debugging ENABLED\n", "result");
-                    }
-                    Files.write(mf.toPath(), modified.getBytes(StandardCharsets.UTF_8));
-                    if (debugStatusLabel != null) {
-                        debugStatusLabel.setText(isDebug ? "Debuggable: NO" : "Debuggable: YES");
-                        debugStatusLabel.setForeground(isDebug ? app_theme.muted() : app_theme.good());
-                    }
-                    // also update new panel's label if present
-                    try { genesys.anvil_logic.modules.modding.app_decompiled_scanner.app_scanner_panel.setIl2CppStatus(false); } catch(Exception ignored){}
-                } catch (Exception ex) { main_frame.appendToLog("Failed to toggle debug: " + ex.getMessage() + "\n", "error"); }
-            });
+            String modified;
+            String dir = what_to_recompile.getText().trim();
+            if (dir.isEmpty()) return;
+            try {
+                File mf = new File(dir, "AndroidManifest.xml");
+                if (!mf.exists()) { main_frame.appendToLog("Manifest not found.\n", "error"); return; }
+                String content = new String(Files.readAllBytes(mf.toPath()));
+                boolean isDebug = sauron_scanner.checkDebuggable(mf);
+                if (isDebug) {
+                    modified = content.replaceFirst("android:debuggable=\"true\"", "android:debuggable=\"false\"");
+                    main_frame.appendToLog("Debugging DISABLED\n", "result");
+                } else {
+                    if (content.contains("android:debuggable=\"false\"")) modified = content.replaceFirst("android:debuggable=\"false\"", "android:debuggable=\"true\"");
+                    else modified = content.replace("<application", "<application android:debuggable=\"true\"");
+                    main_frame.appendToLog("Debugging ENABLED\n", "result");
+                }
+                Files.write(mf.toPath(), modified.getBytes(StandardCharsets.UTF_8));
+                if (debugStatusLabel != null) {
+                    debugStatusLabel.setText(isDebug ? "Debuggable: NO" : "Debuggable: YES");
+                    debugStatusLabel.setForeground(isDebug ? app_theme.muted() : app_theme.good());
+                }
+                // also update new panel's label if present
+                try { genesys.anvil_logic.modules.modding.app_decompiled_scanner.app_scanner_panel.setIl2CppStatus(false); } catch(Exception ignored){}
+            } catch (Exception ex) { main_frame.appendToLog("Failed to toggle debug: " + ex.getMessage() + "\n", "error"); }
+        });
         }
         if (findAdsBtn != null) findAdsBtn.addActionListener(e3 -> {
             String dir = what_to_recompile.getText().trim();
@@ -1326,7 +1331,7 @@ public class apktool_wrapper {
         gbc.gridy = 4;
         gbc.gridwidth = 3;
         gbc.anchor = GridBagConstraints.WEST;
-        panel.add(keystorePanel(), gbc);
+        panel.add(keystore_panel(), gbc);
         gbc.gridwidth = 1;
         gbc.anchor = GridBagConstraints.CENTER;
 
@@ -1339,48 +1344,6 @@ public class apktool_wrapper {
         panel.add(owlCatResearchBtn(), gbc);
         gbc.gridwidth = 1;
 
-        // Row 4: Keystore (left-aligned with checkbox start)
-        customKeystoreCheckbox = new JCheckBox("Custom Keystore");
-        customKeystoreCheckbox.setToolTipText("Use a custom keystore for signing instead of the default anvil_default_keystore.jks");
-        customKeystoreCheckbox.setSelected(main_frame.cacheManager.loadCheckbox("custom_keystore", false));
-        customKeystoreCheckbox.addItemListener(e5 -> {
-            main_frame.cacheManager.saveCheckbox("custom_keystore", customKeystoreCheckbox);
-            keystorePathField.setEnabled(customKeystoreCheckbox.isSelected());
-        });
-        String defaultKeystore = tool("anvil_default_keystore.jks");
-        String cachedKeystore = main_frame.cacheManager.read_from_cache("keystore_path");
-        keystorePathField = new JTextField(cachedKeystore != null ? cachedKeystore : defaultKeystore, 35);
-        keystorePathField.setToolTipText("Path to your .jks keystore file. Default is anvil_default_keystore.jks in Resources");
-        keystorePathField.setEnabled(customKeystoreCheckbox.isSelected());
-        keystorePathField.addFocusListener(new FocusAdapter() {
-            public void focusLost(FocusEvent e6) {
-                main_frame.cacheManager.write_to_cache("keystore_path", apktool_wrapper.keystorePathField.getText());
-            }
-        });
-        JButton browseKeystoreBtn = app_theme.outlineButton("Browse");
-        browseKeystoreBtn.setPreferredSize(new Dimension(100, 34));
-        browseKeystoreBtn.setToolTipText("Browse for a .jks keystore file");
-        browseKeystoreBtn.addActionListener(e6 -> {
-            JFileChooser fc = local_storage.chooser(keystorePathField.getText(), JFileChooser.FILES_ONLY, "Select keystore");
-            fc.setFileFilter(new FileNameExtensionFilter("Keystore files (*.jks)", new String[]{"jks"}));
-            if (fc.showOpenDialog(panel) == JFileChooser.APPROVE_OPTION) {
-                keystorePathField.setText(fc.getSelectedFile().getAbsolutePath());
-                main_frame.cacheManager.write_to_cache("keystore_path", keystorePathField.getText());
-            }
-        });
-        JPanel keystorePanel = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
-        keystorePanel.add(customKeystoreCheckbox);
-        keystorePanel.add(Box.createHorizontalStrut(8));
-        keystorePanel.add(keystorePathField);
-        keystorePanel.add(Box.createHorizontalStrut(6));
-        keystorePanel.add(browseKeystoreBtn);
-        gbc.gridx = 0;
-        gbc.gridy = 4;
-        gbc.gridwidth = 3;
-        gbc.anchor = GridBagConstraints.WEST;
-        panel.add(keystorePanel, gbc);
-        gbc.gridwidth = 1;
-        gbc.anchor = GridBagConstraints.CENTER;
 
         // Row 5: OwlCat Research button (full width) - uses owlcat_provider_store
         gbc.gridx = 0;
@@ -1682,41 +1645,94 @@ public class apktool_wrapper {
         return card;
     }
 
-    private static JPanel keystorePanel() {
+    private static JPanel keystore_panel() {
+        String default_keystore = tool("anvil_default_keystore.jks");
+        boolean cached_enabled = false;
+        String cached_path = null;
+        try {
+            cached_enabled = main_frame.cacheManager.loadCheckbox("custom_keystore", false);
+            cached_path = main_frame.cacheManager.read_from_cache("keystore_path");
+        } catch (Exception e) {
+            main_frame.appendToLog("[keystore_panel] failed to read keystore cache: " + e, "error");
+        }
+        if (cached_path == null || cached_path.trim().isEmpty()) cached_path = default_keystore;
+
         customKeystoreCheckbox = new JCheckBox("Custom Keystore");
-        customKeystoreCheckbox.setToolTipText("Use a custom keystore for signing instead of the default keystore");
-        customKeystoreCheckbox.setSelected(main_frame.cacheManager.loadCheckbox("custom_keystore", false));
-        customKeystoreCheckbox.addItemListener(e5 -> {
-            main_frame.cacheManager.saveCheckbox("custom_keystore", customKeystoreCheckbox);
-            keystorePathField.setEnabled(customKeystoreCheckbox.isSelected());
+        customKeystoreCheckbox.setToolTipText("Use a custom keystore for signing instead of the default anvil_default_keystore.jks");
+        customKeystoreCheckbox.setSelected(cached_enabled);
+        keystorePathField = new JTextField(cached_path, 35);
+        keystorePathField.setToolTipText("Path to your .jks keystore file. Default is anvil_default_keystore.jks in Resources");
+        keystorePathField.setEnabled(cached_enabled);
+
+        customKeystoreEnabled = cached_enabled;
+        customKeystorePath = cached_path;
+        main_frame.appendToLog("[keystore_panel] init enabled=" + customKeystoreEnabled + " path=[" + customKeystorePath + "]", "debug");
+
+        final JCheckBox checkbox_ref = customKeystoreCheckbox;
+        final JTextField path_field_ref = keystorePathField;
+
+        checkbox_ref.addItemListener(e5 -> {
+            try {
+                boolean selected = checkbox_ref.isSelected();
+                customKeystoreEnabled = selected;
+                path_field_ref.setEnabled(selected);
+                main_frame.cacheManager.saveCheckbox("custom_keystore", checkbox_ref);
+                main_frame.cacheManager.flush();
+                main_frame.appendToLog("[keystore_panel] checkbox changed enabled=" + selected, "debug");
+            } catch (Exception e) {
+                main_frame.appendToLog("[keystore_panel] checkbox handler failed: " + e, "error");
+            }
         });
-        String defaultKeystore = tool("keystore_default.jks");
-        String cachedKeystore = main_frame.cacheManager.read_from_cache("keystore_path");
-        keystorePathField = new JTextField(cachedKeystore != null ? cachedKeystore : defaultKeystore, 35);
-        keystorePathField.setToolTipText("Path to your .jks keystore file. Default is the default keystore in Resources");
-        keystorePathField.setEnabled(customKeystoreCheckbox.isSelected());
-        keystorePathField.addFocusListener(new FocusAdapter() {
+
+        path_field_ref.getDocument().addDocumentListener(new DocumentListener() {
+            private void sync_path() {
+                customKeystorePath = path_field_ref.getText();
+            }
+            public void insertUpdate(DocumentEvent e7) { sync_path(); }
+            public void removeUpdate(DocumentEvent e7) { sync_path(); }
+            public void changedUpdate(DocumentEvent e7) { sync_path(); }
+        });
+
+        path_field_ref.addFocusListener(new FocusAdapter() {
             public void focusLost(FocusEvent e6) {
-                main_frame.cacheManager.write_to_cache("keystore_path", keystorePathField.getText());
+                try {
+                    String path = path_field_ref.getText();
+                    customKeystorePath = path;
+                    main_frame.cacheManager.write_to_cache("keystore_path", path);
+                    main_frame.cacheManager.flush();
+                    main_frame.appendToLog("[keystore_panel] path saved: [" + path + "]", "debug");
+                } catch (Exception e) {
+                    main_frame.appendToLog("[keystore_panel] path save failed: " + e, "error");
+                }
             }
         });
-        JButton browseKeystoreBtn = app_theme.outlineButton("Browse");
-        browseKeystoreBtn.setPreferredSize(new Dimension(100, 34));
-        browseKeystoreBtn.setToolTipText("Browse for a .jks keystore file");
-        browseKeystoreBtn.addActionListener(e6 -> {
-            JFileChooser fc = local_storage.chooser(keystorePathField.getText(), JFileChooser.FILES_ONLY, "Select keystore");
-            fc.setFileFilter(new FileNameExtensionFilter("Keystore files (*.jks)", "jks"));
-            if (fc.showOpenDialog(null) == JFileChooser.APPROVE_OPTION) {
-                keystorePathField.setText(fc.getSelectedFile().getAbsolutePath());
-                main_frame.cacheManager.write_to_cache("keystore_path", keystorePathField.getText());
+
+        JButton browse_keystore_btn = app_theme.outlineButton("Browse");
+        browse_keystore_btn.setPreferredSize(new Dimension(100, 34));
+        browse_keystore_btn.setToolTipText("Browse for a .jks keystore file");
+        browse_keystore_btn.addActionListener(e6 -> {
+            try {
+                JFileChooser fc = local_storage.chooser(path_field_ref.getText(), JFileChooser.FILES_ONLY, "Select keystore");
+                fc.setFileFilter(new FileNameExtensionFilter("Keystore files (*.jks)", "jks"));
+                if (fc.showOpenDialog(browse_keystore_btn) == JFileChooser.APPROVE_OPTION) {
+                    String path = fc.getSelectedFile().getAbsolutePath();
+                    path_field_ref.setText(path);
+                    customKeystorePath = path;
+                    main_frame.cacheManager.write_to_cache("keystore_path", path);
+                    main_frame.cacheManager.flush();
+                    main_frame.appendToLog("[keystore_panel] keystore selected: [" + path + "]", "debug");
+                }
+            } catch (Exception e) {
+                main_frame.appendToLog("[keystore_panel] browse failed: " + e, "error");
             }
         });
+
         JPanel panel = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
-        panel.add(customKeystoreCheckbox);
+        panel.add(checkbox_ref);
         panel.add(Box.createHorizontalStrut(8));
-        panel.add(keystorePathField);
+        panel.add(path_field_ref);
         panel.add(Box.createHorizontalStrut(6));
-        panel.add(browseKeystoreBtn);
+        panel.add(browse_keystore_btn);
         return panel;
     }
 
@@ -2755,7 +2771,7 @@ public class apktool_wrapper {
                     }
                 } else if (run_internal_process(Arrays.asList(tool("zipalign.exe"), "-v", "-p", "4", unsigned_apk, aligned_apk))) {
                     main_frame.appendToLog("Stage 3: Signing APK...\n", "debug");
-                    if (apktool_helper.run_apksigner(resources_path, aligned_apk, final_apk)) {
+                    if (apktool_helper.run_apksigner(resources_path, aligned_apk, final_apk, false)) {
                         main_frame.appendToLog("Build Success! Final APK: " + final_apk + "\n", "result");
                         new File(unsigned_apk).delete();
                         new File(aligned_apk).delete();
@@ -2815,7 +2831,6 @@ public class apktool_wrapper {
             n++;
         }
     }
-
 
     public static boolean payload_run_apktool_decompile(String apk_path, boolean include_res, boolean ting) {
         if (apk_path != null) {
@@ -2953,7 +2968,7 @@ public class apktool_wrapper {
                         return false;
                     }
                     main_frame.appendToLog("Step 3: Signing with apksigner...\n", "debug");
-                    if (apktool_helper.run_apksigner(res_path, aligned_apk, final_apk)) {
+                    if (apktool_helper.run_apksigner(res_path, aligned_apk, final_apk, false)) {
                         new File(unsigned_apk).delete();
                         new File(aligned_apk).delete();
                         long duration = System.currentTimeMillis() - start_time;
