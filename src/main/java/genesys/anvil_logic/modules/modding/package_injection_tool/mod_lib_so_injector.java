@@ -679,6 +679,7 @@ public class mod_lib_so_injector {
             "/storage/emulated/0",
             "/sdcard",
             "/mnt/sdcard",
+            "/mnt/sdcard2",
             "/storage/self/primary",
             "/mnt/user/0/primary",
             "/storage/emulated/legacy"
