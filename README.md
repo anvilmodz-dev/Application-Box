@@ -69,13 +69,13 @@ for links and licence names.
 | --- | --- |
 | ![OwlCat thinking](docs/screenshots/02-owlcat-thinking.png) | ![OwlCat answer](docs/screenshots/03-owlcat-answer.png) |
 
-| Settings — workspace and environment folders | About — overview |
+| About — overview | About — feature cards |
 | --- | --- |
-| ![Settings workspace](docs/screenshots/04-settings-workspace.png) | ![About overview](docs/screenshots/05-about-overview.png) |
+| ![About overview](docs/screenshots/05-about-overview.png) | ![About features](docs/screenshots/06-about-features.png) |
 
-| About — feature cards | Panel manager, categorised |
+| Panel manager, categorised | |
 | --- | --- |
-| ![About features](docs/screenshots/06-about-features.png) | ![Panel manager](docs/screenshots/07-panel-manager.png) |
+| ![Panel manager](docs/screenshots/07-panel-manager.png) | |
 
 ## What this combination is for
 
